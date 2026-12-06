@@ -49,7 +49,8 @@ public/              racine servie par nginx (nom choisi : pas de build, donc pa
 - Pour chaque dev : partir de `main` à jour, créer une branche `<type>/<slug>` avec `type` parmi `feature`, `fix`, `doc`, `refactor`, `chore`, `release` (ex. `feature/grid-size-choice`, `fix/csv-semicolon`, `doc/claude-md`) ; slug court, en anglais, en kebab-case.
 - **Messages de commit** : shortcode [gitmoji](https://gitmoji.dev) + nom de la feature **en anglais**, ex. `:sparkles: Add grid size choice`, `:bug: Fix semicolon CSV parsing`, `:truck: Rename site directory to public`, `:memo: Add CLAUDE.md`.
 - Claude peut **committer après chaque dev sans demander**, pousser la branche et **ouvrir la PR directement** (`gh pr create --base main`). Titre de la PR au même format que les commits.
-- Claude ne merge jamais une PR et ne pousse jamais sur `main`.
+- Claude ne pousse jamais sur `main` et ne fusionne jamais une PR de sa propre initiative. Même quand l'utilisateur demande de fusionner, Claude **pose la question avant chaque fusion** (quelle PR, quelle méthode). Méthode habituelle : **squash and merge**.
+- Seule exception : le skill `/tests-valides [n]` (`.claude/skills/tests-valides/`). Le lancer vaut réponse : la PR visée, en squash, si toutes les cases de son plan de test sont cochées. Le skill enchaîne la fusion, la suppression de la branche (distante et locale) et la remise à jour de `main` en local.
 - Mettre à jour `README.md` et ce fichier dans la même PR quand une commande, la structure ou le format du CSV change.
 
 ### Corps de la PR
