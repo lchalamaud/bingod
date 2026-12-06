@@ -50,7 +50,7 @@ server/
 ## Fonctionnement
 
 - **Citations** (`server/quotes.json`) : `{ "quotes": [{ "text", "type", "shiny"? }] }`. Types fixes : `classique`, `defi`, `culte` ; un nouveau type demande de toucher `TYPE_LABELS` (`src/App.jsx`) et les classes `.type-…` (`src/styles.css`). `shiny: true` → citation rare, tirée avec la probabilité `BINGO_SHINY_RATE`.
-- **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale).
+- **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale), `POST /api/players/:id/reset` (décoche toute la grille, bouton « Décocher tout »), `DELETE /api/players/:id` (retire le joueur et sa grille, bouton « Retirer ma grille », retour au formulaire). Un 404 sur une action (grille retirée depuis un autre onglet, serveur redémarré) renvoie au formulaire.
 - **WebSocket `/ws`** : diffuse `{ type: 'participants', participants: [{ id, name, marked, bingo }] }` à chaque changement ; le front se reconnecte tout seul.
 - **État** : les joueurs vivent en mémoire dans le serveur. Le navigateur ne garde que l'identifiant du joueur dans `localStorage` (`bingo-player`) pour reprendre sa grille au rechargement ; un identifiant inconnu (serveur redémarré) renvoie au formulaire. Changer la forme de ce qui est stocké dans `localStorage` impose de changer la clé.
 - Le skeleton de grille s'affiche au moins 700 ms (`MIN_SKELETON_MS`) pendant la génération.
