@@ -25,6 +25,7 @@ Sur le serveur, à côté d'un Traefik qui écoute le réseau Docker `web` :
 
 ```sh
 make prod-env      # crée .env.production.local : renseigner HOST_NAME (domaine)
+                   # et TRAEFIK_CERTRESOLVER (résolveur Let's Encrypt de Traefik)
 make prod-up       # build + démarrage du conteneur bingo-prod, servi en https://HOST_NAME
 ```
 
