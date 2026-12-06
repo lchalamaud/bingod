@@ -68,12 +68,13 @@ server/
 
 ## Git et pull requests
 
-- **On travaille en PR** : jamais de commit direct sur `main`.
-- Pour chaque dev : partir de `main` à jour, créer une branche `<type>/<slug>` avec `type` parmi `feature`, `fix`, `doc`, `refactor`, `chore`, `release` (ex. `feature/grid-size-choice`, `fix/csv-semicolon`, `doc/claude-md`) ; slug court, en anglais, en kebab-case.
+- **Branche principale : `develop`** (branche par défaut du dépôt GitHub) : les PR partent de `develop` et y reviennent.
+- **On travaille en PR** : jamais de commit direct sur `develop`.
+- Pour chaque dev : partir de `develop` à jour, créer une branche `<type>/<slug>` avec `type` parmi `feature`, `fix`, `doc`, `refactor`, `chore`, `release` (ex. `feature/grid-size-choice`, `fix/csv-semicolon`, `doc/claude-md`) ; slug court, en anglais, en kebab-case.
 - **Messages de commit** : shortcode [gitmoji](https://gitmoji.dev) + nom de la feature **en anglais**, ex. `:sparkles: Add grid size choice`, `:bug: Fix semicolon CSV parsing`, `:truck: Rename site directory to public`, `:memo: Add CLAUDE.md`.
-- Claude peut **committer après chaque dev sans demander**, pousser la branche et **ouvrir la PR directement** (`gh pr create --base main`). Titre de la PR au même format que les commits.
-- Claude ne pousse jamais sur `main` et ne fusionne jamais une PR de sa propre initiative. Même quand l'utilisateur demande de fusionner, Claude **pose la question avant chaque fusion** (quelle PR, quelle méthode). Méthode habituelle : **squash and merge**.
-- Seule exception : le skill `/tests-valides [n]` (`.claude/skills/tests-valides/`). Le lancer vaut réponse : la PR visée, en squash, si toutes les cases de son plan de test sont cochées. Le skill enchaîne la fusion, la suppression de la branche (distante et locale) et la remise à jour de `main` en local.
+- Claude peut **committer après chaque dev sans demander**, pousser la branche et **ouvrir la PR directement** (`gh pr create --base develop`). Titre de la PR au même format que les commits.
+- Claude ne pousse jamais sur `develop` (ni sur `main`) et ne fusionne jamais une PR de sa propre initiative. Même quand l'utilisateur demande de fusionner, Claude **pose la question avant chaque fusion** (quelle PR, quelle méthode). Méthode habituelle : **squash and merge**.
+- Seule exception : le skill `/tests-valides [n]` (`.claude/skills/tests-valides/`). Le lancer vaut réponse : la PR visée, en squash, si toutes les cases de son plan de test sont cochées. Le skill enchaîne la fusion, la suppression de la branche (distante et locale) et la remise à jour de `develop` en local.
 - Mettre à jour `README.md` et ce fichier dans la même PR quand une commande, la structure ou le format de `quotes.json` change.
 
 ### Corps de la PR

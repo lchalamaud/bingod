@@ -1,6 +1,6 @@
 ---
 name: tests-valides
-description: Clôture d'une PR après la phase de test manuel. Vérifie que toutes les cases du plan de test de la PR sont cochées, la fusionne (squash and merge), supprime la branche, puis remet le dépôt local sur main à jour.
+description: Clôture d'une PR après la phase de test manuel. Vérifie que toutes les cases du plan de test de la PR sont cochées, la fusionne (squash and merge), supprime la branche, puis remet le dépôt local sur develop à jour.
 argument-hint: "[#12 …] [consignes : autre méthode de fusion, garder la branche…]"
 disable-model-invocation: true
 ---
@@ -9,14 +9,14 @@ disable-model-invocation: true
 
 L'utilisateur déclare la phase de test validée. Arguments : `$ARGUMENTS`
 
-Toutes les commandes partent de `/var/www/bingod`. Un seul dépôt : `lchalamaud/bingod`, branche principale `main`. Messages en français.
+Toutes les commandes partent de `/var/www/bingod`. Un seul dépôt : `lchalamaud/bingod`, branche principale `develop`. Messages en français.
 
 **Lancer ce skill vaut demande de fusion et réponse à la question « quelle PR, quelle méthode »** : la ou les PR visées, en squash and merge. Ne pas reposer la question, sauf si une étape ci-dessous dit de s'arrêter ou de demander. Les consignes données dans les arguments ou le message (autre méthode, branche à garder…) l'emportent sur ce qui suit.
 
 ## 1. Identifier la PR
 
 - Numéro(s) pris dans les arguments (`12`, `#12`, lien `…/pull/12`).
-- Sinon, la PR ouverte de la branche courante : `gh pr view --json number,title,state,headRefName`. Si la branche courante est `main` ou n'a pas de PR ouverte, lister les PR ouvertes (`gh pr list --state open`) et demander.
+- Sinon, la PR ouverte de la branche courante : `gh pr view --json number,title,state,headRefName`. Si la branche courante est `develop` ou n'a pas de PR ouverte, lister les PR ouvertes (`gh pr list --state open`) et demander.
 - Lire la PR : `gh pr view <n> --json number,title,state,body,headRefName,headRefOid,baseRefName,isDraft,comments,reviews`.
 - Plusieurs PR : traiter chacune en entier, l'une après l'autre. Une PR qui ne passe pas l'étape 2 ou 3 est laissée de côté et signalée, les autres continuent.
 
@@ -39,7 +39,7 @@ gh pr view <n> --json mergeable,mergeStateStatus
 
 Au moindre problème, s'arrêter sans rien fusionner et le signaler :
 
-- PR ouverte, base `main`, pas en brouillon ; `mergeable` vaut `MERGEABLE` (si `UNKNOWN`, relancer la commande après quelques secondes) ;
+- PR ouverte, base `develop`, pas en brouillon ; `mergeable` vaut `MERGEABLE` (si `UNKNOWN`, relancer la commande après quelques secondes) ;
 - si la branche existe en local : sa tête vaut `headRefOid` (rien de non poussé, rien de plus récent sur GitHub ; `git fetch` d'abord) ;
 - pas de modification non commitée sur un fichier suivi (`git status --short --untracked-files=no` ; les fichiers non suivis ne gênent pas). Sinon, montrer le diff et demander avec `AskUserQuestion` : **la garder** telle quelle, **la committer à part** après la clôture, ou **l'abandonner** (`git restore <fichier>`). Ne jamais l'inclure dans la PR. Le choix s'applique aux étapes 5 et 6.
 
@@ -58,23 +58,23 @@ gh pr merge <n> --squash --subject "<titre de la PR> (#<n>)"
 
 ```sh
 git fetch --prune
-git switch main
+git switch develop
 git pull --ff-only
 ```
 
 - Une modification gardée ou à committer à part (étape 3) qui bloque le `switch` (« would be overwritten ») : `git stash push -m "<description>" -- <fichiers>`, puis `switch` et `pull`, puis `git stash pop`. Si le `pop` entre en conflit, s'arrêter et le signaler : la modification reste dans le stash, ne jamais la jeter.
-- **`main` local en avance sur `origin/main`** (le `pull --ff-only` refuse) : regarder `git log --oneline origin/main..main`. Si **chacun** de ces commits est un ancêtre de la tête fusionnée (`git merge-base --is-ancestor <commit> <headRefOid>`), ils sont déjà dans le squash : `git reset --hard origin/main` (seulement s'il n'y a aucune modification non commitée sur un fichier suivi). Sinon, ne rien forcer : lister les commits qui ne sont pas dans la PR et demander.
+- **`develop` local en avance sur `origin/develop`** (le `pull --ff-only` refuse) : regarder `git log --oneline origin/develop..develop`. Si **chacun** de ces commits est un ancêtre de la tête fusionnée (`git merge-base --is-ancestor <commit> <headRefOid>`), ils sont déjà dans le squash : `git reset --hard origin/develop` (seulement s'il n'y a aucune modification non commitée sur un fichier suivi). Sinon, ne rien forcer : lister les commits qui ne sont pas dans la PR et demander.
 - Puis supprimer la branche locale de la PR. La fusion squash empêche `git branch -d` de la reconnaître comme fusionnée. N'utiliser `git branch -D <branche>` que si sa tête vaut le `headRefOid` de la PR fusionnée. Sinon, la garder et le signaler.
-- Finir par `git status -sb` : sur `main`, à jour avec `origin/main`. Un état en retard ou divergent se signale, il ne se force jamais (pas de `push --force`).
+- Finir par `git status -sb` : sur `develop`, à jour avec `origin/develop`. Un état en retard ou divergent se signale, il ne se force jamais (pas de `push --force`).
 
 ## 6. Modification à committer à part
 
-Seulement si l'utilisateur l'a choisi à l'étape 3, une fois la PR fusionnée : une branche `<type>/<slug>` créée depuis `main` à jour (format de `CLAUDE.md`), un commit au format de `CLAUDE.md`, le push, puis une PR vers `main` avec son corps (`## Vérifié`, `## Plan de test`). **Ne pas la fusionner** : la demande de fusion du skill ne couvre que les PR visées. Donner son lien dans le message final.
+Seulement si l'utilisateur l'a choisi à l'étape 3, une fois la PR fusionnée : une branche `<type>/<slug>` créée depuis `develop` à jour (format de `CLAUDE.md`), un commit au format de `CLAUDE.md`, le push, puis une PR vers `develop` avec son corps (`## Vérifié`, `## Plan de test`). **Ne pas la fusionner** : la demande de fusion du skill ne couvre que les PR visées. Donner son lien dans le message final.
 
 ## 7. Message final
 
 Quelques lignes, sans détail inutile :
 
-- PR fusionnée(s), avec le lien et le commit de squash sur `main` ;
+- PR fusionnée(s), avec le lien et le commit de squash sur `develop` ;
 - branches supprimées (distante, locale) ;
 - tout ce qui a été laissé de côté ou qui reste à faire (branche locale gardée, PR non fusionnée et pourquoi, stash à reprendre…).
