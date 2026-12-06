@@ -51,34 +51,83 @@ function useParticipants() {
   return participants;
 }
 
+// Icônes des boutons (tracés du design)
+const CHECK_PATH = 'M4 12.5l5 5L20 6.5';
+const Icon = ({ paths }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">{paths.map((d) => <path key={d} d={d} />)}</svg>
+);
+const RESET_ICON = ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5'];
+const TRASH_ICON = ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'];
+
+// Aperçu décoratif de l'accueil (3×3 incliné)
+const PREVIEW = [
+  { text: '« Pour hier »', type: 'classique' },
+  { text: 'Tu es en muet', type: 'classique' },
+  { text: 'Le Wi-Fi lâche pendant la démo', type: 'defi', marked: true },
+  { text: 'Question rapide…', type: 'classique', marked: true },
+  { text: 'Un lien de visio qui fonctionne du premier coup', type: 'classique', shiny: true },
+  { text: '« On verra ça en V2 »', type: 'classique' },
+  { text: 'On refait le tour de table', type: 'defi' },
+  { text: '« Ça devrait être rapide »', type: 'classique', marked: true },
+  { text: 'Je partage mon écran', type: 'classique' },
+];
+
+const Done = () => (
+  <span className="done" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={CHECK_PATH} /></svg></span>
+);
+const Sparks = () => ['s1', 's2', 's3'].map((s) => <span key={s} className={`spark ${s}`} aria-hidden="true" />);
+
+const cellClasses = (cell, marked, winning) => [
+  'cell',
+  cell.free ? 'free' : `type-${cell.type}`,
+  cell.shiny && 'shiny',
+  marked && 'marked',
+  winning && 'winning',
+].filter(Boolean).join(' ');
+
 function NameForm({ onSubmit, busy, error }) {
   const [name, setName] = useState('');
   return (
-    <main className="welcome">
-      <h1 className="welcome-title">Bingo<span className="dot">.</span></h1>
-      <p className="welcome-sub">Une grille, des citations, un peu de brillance.</p>
-      <form
-        className="card welcome-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) onSubmit(name.trim());
-        }}
-      >
-        <label htmlFor="name" className="label">Ton prénom</label>
-        <input
-          id="name"
-          className="input"
-          value={name}
-          maxLength={24}
-          autoFocus
-          autoComplete="given-name"
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Louis"
-        />
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="button" type="submit" disabled={busy || !name.trim()}>Rejoindre la partie</button>
-      </form>
-    </main>
+    <div className="welcome">
+      <div className="welcome-inner">
+        <main className="welcome-main">
+          <h1 className="welcome-title">Bingod<span className="dot">.</span></h1>
+          <p className="welcome-sub">Une grille, des citations, un peu de brillance.</p>
+          <form
+            className="card welcome-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) onSubmit(name.trim());
+            }}
+          >
+            <label htmlFor="name" className="label">Ton prénom</label>
+            <input
+              id="name"
+              className="input"
+              value={name}
+              maxLength={24}
+              autoFocus
+              autoComplete="given-name"
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Louis"
+            />
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="btn" type="submit" disabled={busy || !name.trim()}>Rejoindre la partie</button>
+          </form>
+        </main>
+        <div className="welcome-preview" aria-hidden="true">
+          <div className="grid" style={{ '--n': 3 }}>
+            {PREVIEW.map((cell) => (
+              <div key={cell.text} className={cellClasses(cell, cell.marked, false)}>
+                {cell.shiny && <Sparks />}
+                {cell.marked && <Done />}
+                <span className="cell-text">{cell.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -91,28 +140,48 @@ function SkeletonGrid({ size }) {
 }
 
 function Cell({ cell, index, marked, winning, onToggle }) {
-  const ref = useRef(null);
+  const classes = cellClasses(cell, marked, winning);
+  if (cell.free) {
+    return (
+      <div className={classes} role="img" aria-label="Case libre, toujours cochée">
+        <Done />
+      </div>
+    );
+  }
+  // Rare : le reflet et l'inclinaison suivent le pointeur
   const onMove = (e) => {
-    if (!cell.shiny || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    ref.current.style.setProperty('--mx', `${((e.clientX - rect.left) / rect.width) * 100}%`);
-    ref.current.style.setProperty('--my', `${((e.clientY - rect.top) / rect.height) * 100}%`);
+    if (!cell.shiny) return;
+    const t = e.currentTarget;
+    const rect = t.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    t.style.setProperty('--mx', `${x * 100}%`);
+    t.style.setProperty('--my', `${y * 100}%`);
+    t.style.setProperty('--rx', `${(x - 0.5) * 16}deg`);
+    t.style.setProperty('--ry', `${(0.5 - y) * 16}deg`);
   };
-  const classes = ['cell', `type-${cell.type}`, cell.shiny && 'shiny', marked && 'marked', winning && 'winning'].filter(Boolean).join(' ');
+  const onLeave = (e) => {
+    if (!cell.shiny) return;
+    const t = e.currentTarget;
+    t.style.setProperty('--rx', '0deg');
+    t.style.setProperty('--ry', '0deg');
+    t.style.setProperty('--mx', '50%');
+    t.style.setProperty('--my', '50%');
+  };
+  const label = `${TYPE_LABELS[cell.type] ?? cell.type}${cell.shiny ? ' · Rare' : ''} : ${cell.text}`;
   return (
     <button
-      ref={ref}
       type="button"
-      role="gridcell"
       className={classes}
+      aria-label={label}
       aria-pressed={marked}
       onClick={() => onToggle(index)}
       onPointerMove={onMove}
+      onPointerLeave={onLeave}
     >
-      <span className="corner" aria-hidden="true" />
-      <span className="cell-type">{TYPE_LABELS[cell.type]}{cell.shiny ? ' · Rare' : ''}</span>
+      {cell.shiny && <Sparks />}
+      {marked && <Done />}
       <span className="cell-text">{cell.text}</span>
-      {marked && <span className="check" aria-hidden="true">✓</span>}
     </button>
   );
 }
@@ -138,12 +207,14 @@ function Participants({ participants, selfId, total }) {
 
 function BingoOverlay({ onClose }) {
   const pieces = useMemo(
-    () => Array.from({ length: 70 }, (_, i) => ({
+    () => Array.from({ length: 60 }, (_, i) => ({
       left: Math.random() * 100,
-      delay: Math.random() * 1.2,
-      duration: 2.4 + Math.random() * 2,
-      drift: (Math.random() - 0.5) * 40,
-      color: ['ember', 'classic', 'defi', 'culte', 'shiny-a', 'shiny-b', 'shiny-c'][i % 7],
+      delay: Math.random() * 1.4,
+      duration: 2.6 + Math.random() * 2,
+      w: 8 + Math.round(Math.random() * 4),
+      h: 14 + Math.round(Math.random() * 8),
+      color: i % 7,
+      dir: i % 3,
     })),
     [],
   );
@@ -154,20 +225,24 @@ function BingoOverlay({ onClose }) {
   }, [onClose]);
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Bingo !" onClick={onClose}>
+      <span className="ring" aria-hidden="true" />
+      <span className="ring ring-2" aria-hidden="true" />
       {pieces.map((p, i) => (
-        <span
+        <div
           key={i}
-          className={`confetti c-${p.color}`}
-          style={{ left: `${p.left}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`, '--drift': `${p.drift}vw` }}
-        />
+          className={`conf d${p.dir}`}
+          aria-hidden="true"
+          style={{ left: `${p.left}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s` }}
+        >
+          <span className={`piece k${p.color}`} style={{ width: p.w, height: p.h }} />
+        </div>
       ))}
       <div className="overlay-content">
-        <h2 className="overlay-word" aria-hidden="true">
-          {'BINGO'.split('').map((l, i) => <span key={i} style={{ animationDelay: `${i * 90}ms` }}>{l}</span>)}
-          <span className="overlay-bang" style={{ animationDelay: '520ms' }}>!</span>
+        <h2 className="overlay-word" aria-label="Bingo !">
+          {'BINGO!'.split('').map((l, i) => <span key={i} aria-hidden="true" style={{ animationDelay: `${i * 90}ms` }}>{l}</span>)}
         </h2>
-        <p className="overlay-sub">Une ligne complète. Bravo !</p>
-        <button className="button" type="button" onClick={onClose} autoFocus>Continuer</button>
+        <p className="overlay-sub">Une ligne complète.</p>
+        <button className="btn" type="button" onClick={onClose} autoFocus>Continuer</button>
       </div>
     </div>
   );
@@ -179,6 +254,7 @@ export default function App() {
   const [phase, setPhase] = useState('boot'); // boot | name | loading | playing
   const [error, setError] = useState('');
   const [showBingo, setShowBingo] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const participants = useParticipants();
   const hadBingo = useRef(false);
 
@@ -230,6 +306,7 @@ export default function App() {
     storage.remove('bingo-player');
     hadBingo.current = false;
     setShowBingo(false);
+    setConfirmLeave(false);
     setPlayer(null);
     setPhase('name');
   }, []);
@@ -258,7 +335,7 @@ export default function App() {
   }, [player, handleError]);
 
   const resetMarks = useCallback(async () => {
-    if (!player || !window.confirm('Décocher toutes les cases de ta grille ?')) return;
+    if (!player) return;
     setError('');
     try {
       const next = await api(`/api/players/${player.id}/reset`, { method: 'POST' });
@@ -270,12 +347,15 @@ export default function App() {
   }, [player, handleError]);
 
   const leave = useCallback(async () => {
-    if (!player || !window.confirm('Retirer ta grille ? Tu quittes la liste des participants et ta progression est perdue.')) return;
+    if (!player) return;
     setError('');
     try {
       await api(`/api/players/${player.id}`, { method: 'DELETE' });
     } catch (e) {
-      if (e.status !== 404) return setError(e.message);
+      if (e.status !== 404) {
+        setConfirmLeave(false);
+        return setError(e.message);
+      }
     }
     backToForm();
   }, [player, backToForm]);
@@ -286,18 +366,19 @@ export default function App() {
   const total = gridSize * gridSize;
   const marked = new Set(player?.marked ?? []);
   const winning = new Set(player?.bingoLine ?? []);
+  const freeCount = player?.cells.filter((c) => c.free).length ?? 0;
 
   return (
     <div className="layout">
       <main className="board">
         <header className="board-head">
-          <h1>Bingo<span className="dot">.</span></h1>
+          <h1>Bingod<span className="dot">.</span></h1>
           {player && <p className="hello">{player.name} · {marked.size}/{total} cases</p>}
         </header>
         {phase === 'loading' || !player ? (
           <SkeletonGrid size={gridSize} />
         ) : (
-          <div className="grid" role="grid" style={{ '--n': gridSize }} aria-label="Ta grille de bingo">
+          <div className="grid" role="group" style={{ '--n': gridSize }} aria-label="Ta grille de bingo">
             {player.cells.map((cell, i) => (
               <Cell key={i} cell={cell} index={i} marked={marked.has(i)} winning={winning.has(i)} onToggle={toggle} />
             ))}
@@ -307,14 +388,28 @@ export default function App() {
         <footer className="board-foot">
           <ul className="legend" aria-label="Légende des types">
             {Object.entries(TYPE_LABELS).map(([key, label]) => (
-              <li key={key}><span className={`corner legend-corner type-${key}`} aria-hidden="true" />{label}</li>
+              <li key={key}><span className={`sw type-${key}`} aria-hidden="true" />{label}</li>
             ))}
             <li><span className="legend-shiny" aria-hidden="true" />Rare</li>
           </ul>
           {phase === 'playing' && player && (
             <div className="board-actions">
-              <button className="button button-ghost" type="button" onClick={resetMarks} disabled={marked.size === 0}>Décocher tout</button>
-              <button className="button button-ghost button-danger" type="button" onClick={leave}>Retirer ma grille</button>
+              {confirmLeave ? (
+                <>
+                  <span className="confirm-text">Retirer ta grille et quitter la partie ?</span>
+                  <button className="btn btn-dark" type="button" onClick={leave}>Retirer</button>
+                  <button className="btn btn-ghost" type="button" onClick={() => setConfirmLeave(false)} autoFocus>Annuler</button>
+                </>
+              ) : (
+                <>
+                  <button className="btn btn-soft" type="button" onClick={resetMarks} disabled={marked.size <= freeCount}>
+                    <Icon paths={RESET_ICON} />Réinitialiser ma grille
+                  </button>
+                  <button className="btn btn-soft" type="button" onClick={() => setConfirmLeave(true)}>
+                    <Icon paths={TRASH_ICON} />Retirer ma grille
+                  </button>
+                </>
+              )}
             </div>
           )}
         </footer>

@@ -25,7 +25,7 @@ Le `Makefile` reprend l'interface de `../secret-santa/secret-santa-back/Makefile
 Lu par docker compose (et par le `Makefile` pour `PORT`) :
 
 - `PORT` : port de la machine hôte, 8080 par défaut (le serveur écoute sur 3000 dans le conteneur).
-- `BINGO_GRID_SIZE` : taille N de la grille N×N, 5 par défaut (bornée entre 2 et 10). Il faut au moins N×N citations non shiny, sinon le serveur s'arrête au démarrage.
+- `BINGO_GRID_SIZE` : taille N de la grille N×N, 5 par défaut (bornée entre 2 et 10). Il faut au moins N×N citations non shiny (N×N − 1 si N est impair, la case centrale étant libre), sinon le serveur s'arrête au démarrage.
 - `BINGO_SHINY_RATE` : probabilité qu'une case soit une citation rare, 0.05 par défaut.
 
 ## Structure
@@ -49,8 +49,9 @@ server/
 
 ## Fonctionnement
 
-- **Citations** (`server/quotes.json`) : `{ "quotes": [{ "text", "type", "shiny"? }] }`. Types fixes : `classique`, `defi`, `culte` ; un nouveau type demande de toucher `TYPE_LABELS` (`src/App.jsx`) et les classes `.type-…` (`src/styles.css`). `shiny: true` → citation rare, tirée avec la probabilité `BINGO_SHINY_RATE`.
-- **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale), `POST /api/players/:id/reset` (décoche toute la grille, bouton « Décocher tout »), `DELETE /api/players/:id` (retire le joueur et sa grille, bouton « Retirer ma grille », retour au formulaire). Un 404 sur une action (grille retirée depuis un autre onglet, serveur redémarré) renvoie au formulaire.
+- **Citations** (`server/quotes.json`) : `{ "quotes": [{ "text", "type", "shiny"? }] }`. Types fixes : `classique`, `defi`, `culte` ; un nouveau type demande de toucher `TYPE_LABELS` (`src/App.jsx`) et les classes `.type-…` (couleurs `--t` et `--edge`, `src/styles.css`). `shiny: true` → citation rare, tirée avec la probabilité `BINGO_SHINY_RATE`.
+- **Case libre** : si N est impair, la case centrale est `{ free: true }` (sans citation), cochée dès le départ et après une réinitialisation ; le serveur refuse de la décocher. Elle compte dans la progression (1/25 à l'arrivée).
+- **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale), `POST /api/players/:id/reset` (décoche toute la grille sauf la case libre, bouton « Réinitialiser ma grille »), `DELETE /api/players/:id` (retire le joueur et sa grille, bouton « Retirer ma grille » puis confirmation en ligne « Retirer », retour au formulaire). Un 404 sur une action (grille retirée depuis un autre onglet, serveur redémarré) renvoie au formulaire.
 - **WebSocket `/ws`** : diffuse `{ type: 'participants', participants: [{ id, name, marked, bingo }] }` à chaque changement ; le front se reconnecte tout seul.
 - **État** : les joueurs vivent en mémoire dans le serveur. Le navigateur ne garde que l'identifiant du joueur dans `localStorage` (`bingo-player`) pour reprendre sa grille au rechargement ; un identifiant inconnu (serveur redémarré) renvoie au formulaire. Changer la forme de ce qui est stocké dans `localStorage` impose de changer la clé.
 - Le skeleton de grille s'affiche au moins 700 ms (`MIN_SKELETON_MS`) pendant la génération.
