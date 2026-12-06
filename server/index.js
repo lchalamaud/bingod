@@ -98,6 +98,21 @@ app.post('/api/players/:id/toggle', (req, res) => {
   res.json(privateState(player));
 });
 
+app.post('/api/players/:id/reset', (req, res) => {
+  const player = players.get(req.params.id);
+  if (!player) return res.status(404).json({ error: 'Joueur inconnu.' });
+  player.marked.clear();
+  player.bingoLine = null;
+  broadcast();
+  res.json(privateState(player));
+});
+
+app.delete('/api/players/:id', (req, res) => {
+  if (!players.delete(req.params.id)) return res.status(404).json({ error: 'Joueur inconnu.' });
+  broadcast();
+  res.status(204).end();
+});
+
 const dist = path.join(__dirname, '..', 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist));

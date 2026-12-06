@@ -1,6 +1,6 @@
 # Bingo des citations
 
-Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo.
+Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo. Sous la grille, « Décocher tout » remet les coches à zéro et « Retirer ma grille » quitte la partie.
 
 React + Vite pour le front, Node (Express + WebSocket) pour le serveur, le tout dans Docker.
 

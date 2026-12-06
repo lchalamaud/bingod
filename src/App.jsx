@@ -20,7 +20,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function api(url, options) {
   const res = await fetch(url, options);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Une erreur est survenue.');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Une erreur est survenue.'), { status: res.status });
   return data;
 }
 
@@ -225,8 +225,23 @@ export default function App() {
     }
   }, []);
 
+  // Grille supprimée (autre onglet, serveur redémarré) : retour au formulaire
+  const backToForm = useCallback(() => {
+    storage.remove('bingo-player');
+    hadBingo.current = false;
+    setShowBingo(false);
+    setPlayer(null);
+    setPhase('name');
+  }, []);
+
+  const handleError = useCallback((e) => {
+    if (e.status === 404) backToForm();
+    else setError(e.message);
+  }, [backToForm]);
+
   const toggle = useCallback(async (index) => {
     if (!player) return;
+    setError('');
     try {
       const next = await api(`/api/players/${player.id}/toggle`, {
         method: 'POST',
@@ -238,9 +253,32 @@ export default function App() {
       if (now && !hadBingo.current) setShowBingo(true);
       hadBingo.current = now;
     } catch (e) {
-      setError(e.message);
+      handleError(e);
     }
-  }, [player]);
+  }, [player, handleError]);
+
+  const resetMarks = useCallback(async () => {
+    if (!player || !window.confirm('Décocher toutes les cases de ta grille ?')) return;
+    setError('');
+    try {
+      const next = await api(`/api/players/${player.id}/reset`, { method: 'POST' });
+      hadBingo.current = false;
+      setPlayer(next);
+    } catch (e) {
+      handleError(e);
+    }
+  }, [player, handleError]);
+
+  const leave = useCallback(async () => {
+    if (!player || !window.confirm('Retirer ta grille ? Tu quittes la liste des participants et ta progression est perdue.')) return;
+    setError('');
+    try {
+      await api(`/api/players/${player.id}`, { method: 'DELETE' });
+    } catch (e) {
+      if (e.status !== 404) return setError(e.message);
+    }
+    backToForm();
+  }, [player, backToForm]);
 
   if (phase === 'boot') return null;
   if (phase === 'name') return <NameForm onSubmit={join} busy={false} error={error} />;
@@ -266,12 +304,20 @@ export default function App() {
           </div>
         )}
         {error && phase === 'playing' && <p className="error" role="alert">{error}</p>}
-        <ul className="legend" aria-label="Légende des types">
-          {Object.entries(TYPE_LABELS).map(([key, label]) => (
-            <li key={key}><span className={`corner legend-corner type-${key}`} aria-hidden="true" />{label}</li>
-          ))}
-          <li><span className="legend-shiny" aria-hidden="true" />Rare</li>
-        </ul>
+        <footer className="board-foot">
+          <ul className="legend" aria-label="Légende des types">
+            {Object.entries(TYPE_LABELS).map(([key, label]) => (
+              <li key={key}><span className={`corner legend-corner type-${key}`} aria-hidden="true" />{label}</li>
+            ))}
+            <li><span className="legend-shiny" aria-hidden="true" />Rare</li>
+          </ul>
+          {phase === 'playing' && player && (
+            <div className="board-actions">
+              <button className="button button-ghost" type="button" onClick={resetMarks} disabled={marked.size === 0}>Décocher tout</button>
+              <button className="button button-ghost button-danger" type="button" onClick={leave}>Retirer ma grille</button>
+            </div>
+          )}
+        </footer>
       </main>
       <Participants participants={participants} selfId={player?.id} total={total} />
       {showBingo && <BingoOverlay onClose={() => setShowBingo(false)} />}
