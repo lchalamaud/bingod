@@ -91,9 +91,14 @@ button, input { font: inherit; color: inherit; }
 button.cell:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--edge, transparent); }
 button.cell:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge, transparent); }
 div.cell { cursor: default; }
-.type-classique { --t: #ABE1F2; --edge: #78B4CB; }
-.type-defi { --t: #F2BCAB; --edge: #CC8F7B; }
-.type-culte { --t: #FFDF85; --edge: #D4B04F; }
+/* Couleurs des types, attribuées dans l'ordre d'apparition dans quotes.json (TONES dans App.jsx) */
+.tone-0 { --t: #ABE1F2; --edge: #78B4CB; }
+.tone-1 { --t: #F2BCAB; --edge: #CC8F7B; }
+.tone-2 { --t: #FFDF85; --edge: #D4B04F; }
+.tone-3 { --t: #BDE8B4; --edge: #87BE7C; }
+.tone-4 { --t: #D5C8F5; --edge: #A595D2; }
+.tone-5 { --t: #F5C4DD; --edge: #CF91B1; }
+.tone-none { --t: #E2DEE8; --edge: #B4AEC2; } /* citation sans type */
 
 /* Cochée : voile flouté et grosse coche */
 .done { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(255, 255, 255, .4); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: inherit; pointer-events: none; animation: stamp .25s cubic-bezier(.2, 1.6, .4, 1) both; }

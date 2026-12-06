@@ -27,7 +27,7 @@ L'état des joueurs est gardé en mémoire : tout redémarrage remet la partie �
 
 ## Citations
 
-`server/quotes.json` (non versionné) : `text`, `type` (`classique`, `defi`, `culte`) et `shiny: true` pour les citations rares. `server/quotes.example.json` (versionné) montre comment le remplir ; `make up` (ou `make quotes`) le copie en `server/quotes.json` si ce dernier manque.
+`server/quotes.json` (non versionné) : `text`, `type` (texte libre, ex. `classique`, `action` : chaque type reçoit sa couleur et sa ligne dans la légende, dans l'ordre où il apparaît ; 6 couleurs, qui se répètent au-delà) et `shiny: true` pour les citations rares. `server/quotes.example.json` (versionné) montre comment le remplir ; `make up` (ou `make quotes`) le copie en `server/quotes.json` si ce dernier manque.
 
 ## Structure
 

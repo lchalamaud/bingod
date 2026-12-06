@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-const TYPE_LABELS = { classique: 'Classique', defi: 'Défi', culte: 'Culte' };
+// Types libres (pris dans quotes.json) : la couleur dépend de la position du type, en boucle sur TONES
+const TONES = 6;
+const toneOf = (types, type) => {
+  const i = types.indexOf(type);
+  return i < 0 ? null : i % TONES;
+};
+const typeLabel = (type) => (type ? type[0].toUpperCase() + type.slice(1) : '');
 const MIN_SKELETON_MS = 700;
 
 const storage = {
@@ -127,15 +133,15 @@ function ThemeToggle({ theme, onToggle, className = '' }) {
 
 // Aperçu décoratif de l'accueil (3×3 incliné)
 const PREVIEW = [
-  { text: '« Pour hier »', type: 'classique' },
-  { text: 'Tu es en muet', type: 'classique' },
-  { text: 'Le Wi-Fi lâche pendant la démo', type: 'defi', marked: true },
-  { text: 'Question rapide…', type: 'classique', marked: true },
-  { text: 'Un lien de visio qui fonctionne du premier coup', type: 'classique', shiny: true },
-  { text: '« On verra ça en V2 »', type: 'classique' },
-  { text: 'On refait le tour de table', type: 'defi' },
-  { text: '« Ça devrait être rapide »', type: 'classique', marked: true },
-  { text: 'Je partage mon écran', type: 'classique' },
+  { text: '« Pour hier »', tone: 0 },
+  { text: 'Tu es en muet', tone: 0 },
+  { text: 'Le Wi-Fi lâche pendant la démo', tone: 1, marked: true },
+  { text: 'Question rapide…', tone: 0, marked: true },
+  { text: 'Un lien de visio qui fonctionne du premier coup', tone: 0, shiny: true },
+  { text: '« On verra ça en V2 »', tone: 0 },
+  { text: 'On refait le tour de table', tone: 1 },
+  { text: '« Ça devrait être rapide »', tone: 0, marked: true },
+  { text: 'Je partage mon écran', tone: 0 },
 ];
 
 const Done = () => (
@@ -143,9 +149,9 @@ const Done = () => (
 );
 const Sparks = () => ['s1', 's2', 's3'].map((s) => <span key={s} className={`spark ${s}`} aria-hidden="true" />);
 
-const cellClasses = (cell, marked, winning) => [
+const cellClasses = (cell, tone, marked, winning) => [
   'cell',
-  cell.free ? 'free' : `type-${cell.type}`,
+  cell.free ? 'free' : `tone-${tone ?? 'none'}`,
   cell.shiny && 'shiny',
   marked && 'marked',
   winning && 'winning',
@@ -185,7 +191,7 @@ function NameForm({ onSubmit, busy, error, themeToggle }) {
         <div className="welcome-preview" aria-hidden="true">
           <div className="grid" style={{ '--n': 3 }}>
             {PREVIEW.map((cell) => (
-              <div key={cell.text} className={cellClasses(cell, cell.marked, false)}>
+              <div key={cell.text} className={cellClasses(cell, cell.tone, cell.marked, false)}>
                 {cell.shiny && <Sparks />}
                 {cell.marked && <Done />}
                 <span className="cell-text">{cell.text}</span>
@@ -206,8 +212,8 @@ function SkeletonGrid({ size }) {
   );
 }
 
-function Cell({ cell, index, marked, winning, onToggle }) {
-  const classes = cellClasses(cell, marked, winning);
+function Cell({ cell, tone, index, marked, winning, onToggle }) {
+  const classes = cellClasses(cell, tone, marked, winning);
   if (cell.free) {
     return (
       <div className={classes} role="img" aria-label="Case libre, toujours cochée">
@@ -235,7 +241,7 @@ function Cell({ cell, index, marked, winning, onToggle }) {
     t.style.setProperty('--mx', '50%');
     t.style.setProperty('--my', '50%');
   };
-  const label = `${TYPE_LABELS[cell.type] ?? cell.type}${cell.shiny ? ' · Rare' : ''} : ${cell.text}`;
+  const label = `${[typeLabel(cell.type), cell.shiny && 'Rare'].filter(Boolean).join(' · ') || 'Case'} : ${cell.text}`;
   return (
     <button
       type="button"
@@ -366,6 +372,7 @@ function BingoOverlay({ onClose }) {
 
 export default function App() {
   const [gridSize, setGridSize] = useState(5);
+  const [types, setTypes] = useState([]);
   const [player, setPlayer] = useState(null);
   const [phase, setPhase] = useState('boot'); // boot | name | loading | playing
   const [error, setError] = useState('');
@@ -381,6 +388,7 @@ export default function App() {
       try {
         const config = await api('/api/config');
         setGridSize(config.gridSize);
+        setTypes(config.types ?? []);
         const savedId = storage.get('bingo-player');
         if (savedId) {
           try {
@@ -510,15 +518,15 @@ export default function App() {
         ) : (
           <div className="grid" role="group" style={{ '--n': gridSize }} aria-label="Ta grille de bingo">
             {player.cells.map((cell, i) => (
-              <Cell key={i} cell={cell} index={i} marked={marked.has(i)} winning={winning.has(i)} onToggle={toggle} />
+              <Cell key={i} cell={cell} tone={toneOf(types, cell.type)} index={i} marked={marked.has(i)} winning={winning.has(i)} onToggle={toggle} />
             ))}
           </div>
         )}
         {error && phase === 'playing' && <p className="error" role="alert">{error}</p>}
         <footer className="board-foot">
           <ul className="legend" aria-label="Légende des types">
-            {Object.entries(TYPE_LABELS).map(([key, label]) => (
-              <li key={key}><span className={`sw type-${key}`} aria-hidden="true" />{label}</li>
+            {types.map((type) => (
+              <li key={type}><span className={`sw tone-${toneOf(types, type)}`} aria-hidden="true" />{typeLabel(type)}</li>
             ))}
             <li><span className="legend-shiny" aria-hidden="true" />Rare</li>
           </ul>
