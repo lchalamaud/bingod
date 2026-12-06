@@ -12,7 +12,8 @@ Appli de bingo multijoueur : chacun saisit son prénom, reçoit une grille tiré
 
 Tout passe par le `Makefile` ; `make` seul affiche l'aide.
 
-- `make up` (build si besoin, port **8080** par défaut ; `make up PORT=9000` ou `PORT=` dans `.env`), `make down`, `make restart`, `make build`
+- `make up` (build si besoin, port **8080** par défaut ; `make up PORT=9000` ou `PORT=` dans `.env` ; crée d'abord `server/quotes.json` depuis l'exemple s'il manque), `make down`, `make restart`, `make build`
+- `make quotes` : crée `server/quotes.json` en copiant `server/quotes.example.json`, seulement s'il n'existe pas (ne l'écrase jamais).
 - `make logs` (suit les logs en continu, à ne pas lancer dans une commande qui doit se terminer : utiliser `docker logs --tail 50 bingo`), `make ps`, `make sh` (shell dans le conteneur), `make open` (navigateur, `explorer.exe` sous WSL)
 - Modification de `src/`, `server/index.js` ou `package.json` : `make up` (reconstruit l'image).
 - Modification de `server/quotes.json` (monté en lecture seule), de `.env` ou de `docker-compose.yml` : `make restart`.
@@ -44,12 +45,13 @@ src/
   styles.css
 server/
   index.js           API, WebSocket, tirage des grilles
-  quotes.json        ← la liste des citations à éditer
+  quotes.example.json  exemple de liste (versionné, à tenir à jour si le format change)
+  quotes.json        ← la liste des citations à éditer (non versionnée, dans .gitignore)
 ```
 
 ## Fonctionnement
 
-- **Citations** (`server/quotes.json`) : `{ "quotes": [{ "text", "type", "shiny"? }] }`. Types fixes : `classique`, `defi`, `culte` ; un nouveau type demande de toucher `TYPE_LABELS` (`src/App.jsx`) et les classes `.type-…` (couleurs `--t` et `--edge`, `src/styles.css`). `shiny: true` → citation rare, tirée avec la probabilité `BINGO_SHINY_RATE`.
+- **Citations** (`server/quotes.json`, hors de git : chacun garde sa liste ; `server/quotes.example.json` sert de modèle) : `{ "quotes": [{ "text", "type", "shiny"? }] }`. Types fixes : `classique`, `defi`, `culte` ; un nouveau type demande de toucher `TYPE_LABELS` (`src/App.jsx`) et les classes `.type-…` (couleurs `--t` et `--edge`, `src/styles.css`). `shiny: true` → citation rare, tirée avec la probabilité `BINGO_SHINY_RATE`.
 - **Case libre** : si N est impair, la case centrale est `{ free: true }` (sans citation), cochée dès le départ et après une réinitialisation ; le serveur refuse de la décocher. Elle compte dans la progression (1/25 à l'arrivée).
 - **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale), `POST /api/players/:id/reset` (décoche toute la grille sauf la case libre, bouton « Réinitialiser ma grille »), `DELETE /api/players/:id` (retire le joueur et sa grille, bouton « Retirer ma grille » puis confirmation en ligne « Retirer », retour au formulaire). Un 404 sur une action (grille retirée depuis un autre onglet, serveur redémarré) renvoie au formulaire.
 - **WebSocket `/ws`** : diffuse `{ type: 'participants', participants: [{ id, name, marked, bingo }] }` à chaque changement ; le front se reconnecte tout seul.
