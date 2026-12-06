@@ -35,7 +35,7 @@ Dockerfile           build Vite puis image Node de production
 docker-compose.yml   conteneur bingo, port ${PORT:-8080}:3000, monte server/quotes.json
 Makefile
 .env.example
-index.html           point d'entrée Vite
+index.html           point d'entrée Vite (+ script qui pose le thème)
 vite.config.js
 package.json, package-lock.json
 src/
@@ -53,7 +53,8 @@ server/
 - **Case libre** : si N est impair, la case centrale est `{ free: true }` (sans citation), cochée dès le départ et après une réinitialisation ; le serveur refuse de la décocher. Elle compte dans la progression (1/25 à l'arrivée).
 - **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale), `POST /api/players/:id/reset` (décoche toute la grille sauf la case libre, bouton « Réinitialiser ma grille »), `DELETE /api/players/:id` (retire le joueur et sa grille, bouton « Retirer ma grille » puis confirmation en ligne « Retirer », retour au formulaire). Un 404 sur une action (grille retirée depuis un autre onglet, serveur redémarré) renvoie au formulaire.
 - **WebSocket `/ws`** : diffuse `{ type: 'participants', participants: [{ id, name, marked, bingo }] }` à chaque changement ; le front se reconnecte tout seul.
-- **État** : les joueurs vivent en mémoire dans le serveur. Le navigateur ne garde que l'identifiant du joueur dans `localStorage` (`bingo-player`) pour reprendre sa grille au rechargement ; un identifiant inconnu (serveur redémarré) renvoie au formulaire. Changer la forme de ce qui est stocké dans `localStorage` impose de changer la clé.
+- **État** : les joueurs vivent en mémoire dans le serveur. Le navigateur ne garde que l'identifiant du joueur dans `localStorage` (`bingo-player`) pour reprendre sa grille au rechargement ; un identifiant inconnu (serveur redémarré) renvoie au formulaire.
+- **Thème clair/sombre** : bouton soleil/lune (en haut à droite de l'accueil, à côté du compteur de cases en partie). Le choix est gardé dans `localStorage` (`bingo-theme` : `light` ou `dark`) ; sans choix, on suit le thème du système. Un script dans `index.html` pose `data-theme` sur `<html>` avant le premier affichage (pas de flash) ; les couleurs sombres sont sous `:root[data-theme="dark"]` (`src/styles.css`). Changer la forme de ce qui est stocké dans `localStorage` impose de changer la clé.
 - Le skeleton de grille s'affiche au moins 700 ms (`MIN_SKELETON_MS`) pendant la génération.
 
 ## Style

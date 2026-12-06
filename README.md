@@ -1,6 +1,6 @@
 # Bingo des citations
 
-Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo. Quand la grille est de taille impaire, la case centrale est libre et toujours cochée. Sous la grille, « Réinitialiser ma grille » remet les coches à zéro et « Retirer ma grille » quitte la partie (après confirmation).
+Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo. Quand la grille est de taille impaire, la case centrale est libre et toujours cochée. Sous la grille, « Réinitialiser ma grille » remet les coches à zéro et « Retirer ma grille » quitte la partie (après confirmation). Un bouton soleil/lune bascule entre thème clair et sombre (par défaut, celui du système ; le choix est mémorisé dans le navigateur).
 
 React + Vite pour le front, Node (Express + WebSocket) pour le serveur, le tout dans Docker.
 
