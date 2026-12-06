@@ -30,9 +30,11 @@ async function api(url, options) {
   return data;
 }
 
-// null tant que la première liste n'est pas arrivée
-function useParticipants() {
+// null tant que la première liste n'est pas arrivée ; onReset : partie remise à zéro depuis /reset
+function useParticipants(onReset) {
   const [participants, setParticipants] = useState(null);
+  const onResetRef = useRef(onReset);
+  onResetRef.current = onReset;
   useEffect(() => {
     let socket;
     let retry;
@@ -43,6 +45,7 @@ function useParticipants() {
       socket.onmessage = (event) => {
         const msg = JSON.parse(event.data);
         if (msg.type === 'participants') setParticipants(msg.participants);
+        if (msg.type === 'reset') onResetRef.current?.();
       };
       socket.onclose = () => {
         if (!closed) retry = setTimeout(connect, 1500);
@@ -157,7 +160,7 @@ const cellClasses = (cell, tone, marked, winning) => [
   winning && 'winning',
 ].filter(Boolean).join(' ');
 
-function NameForm({ onSubmit, busy, error, themeToggle }) {
+function NameForm({ onSubmit, busy, error, notice, themeToggle }) {
   const [name, setName] = useState('');
   return (
     <div className="welcome">
@@ -184,6 +187,7 @@ function NameForm({ onSubmit, busy, error, themeToggle }) {
               onChange={(e) => setName(e.target.value)}
               placeholder="Louis"
             />
+            {notice && !error && <p className="notice" role="status">{notice}</p>}
             {error && <p className="error" role="alert">{error}</p>}
             <button className="btn" type="submit" disabled={busy || !name.trim()}>Rejoindre la partie</button>
           </form>
@@ -370,7 +374,79 @@ function BingoOverlay({ onClose }) {
   );
 }
 
+// Page /reset : remise à zéro de toute la partie, protégée par BINGO_RESET_PASSWORD
+function ResetPage({ themeToggle }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [removed, setRemoved] = useState(null);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!password) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api('/api/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      setRemoved(result.removed);
+      setPassword('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="welcome">
+      {themeToggle}
+      <div className="welcome-inner">
+        <main className="welcome-main">
+          <h1 className="welcome-title">Bingod<span className="dot">.</span></h1>
+          <p className="welcome-sub">Remise à zéro de la partie : toutes les grilles sont supprimées et chacun ressaisit son prénom.</p>
+          {removed === null ? (
+            <form className="card welcome-form" onSubmit={submit}>
+              <label htmlFor="reset-password" className="label">Mot de passe</label>
+              <input
+                id="reset-password"
+                className="input"
+                type="password"
+                value={password}
+                autoFocus
+                autoComplete="current-password"
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {error && <p className="error" role="alert">{error}</p>}
+              <button className="btn btn-dark" type="submit" disabled={busy || !password}>
+                <Icon paths={RESET_ICON} />Tout remettre à zéro
+              </button>
+            </form>
+          ) : (
+            <div className="card welcome-form">
+              <p className="notice" role="status">
+                Partie remise à zéro : {removed} grille{removed > 1 ? 's' : ''} supprimée{removed > 1 ? 's' : ''}.
+              </p>
+              <a className="btn" href="/">Retour au bingo</a>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const [theme, toggleTheme] = useTheme();
+  const themeToggle = <ThemeToggle theme={theme} onToggle={toggleTheme} className="welcome-theme" />;
+  if (window.location.pathname.replace(/\/+$/, '') === '/reset') return <ResetPage themeToggle={themeToggle} />;
+  return <Game theme={theme} toggleTheme={toggleTheme} themeToggle={themeToggle} />;
+}
+
+function Game({ theme, toggleTheme, themeToggle }) {
   const [gridSize, setGridSize] = useState(5);
   const [types, setTypes] = useState([]);
   const [player, setPlayer] = useState(null);
@@ -378,9 +454,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [showBingo, setShowBingo] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const participants = useParticipants();
-  const [toasts, dismissToast] = useBingoToasts(participants, player?.id);
-  const [theme, toggleTheme] = useTheme();
+  const [notice, setNotice] = useState('');
   const hadBingo = useRef(false);
 
   useEffect(() => {
@@ -411,6 +485,7 @@ export default function App() {
 
   const join = useCallback(async (name) => {
     setError('');
+    setNotice('');
     setPhase('loading');
     try {
       const [joined] = await Promise.all([
@@ -427,15 +502,25 @@ export default function App() {
     }
   }, []);
 
-  // Grille supprimée (autre onglet, serveur redémarré) : retour au formulaire
+  // Grille supprimée (autre onglet, serveur redémarré, remise à zéro) : retour au formulaire
   const backToForm = useCallback(() => {
     storage.remove('bingo-player');
+    setError('');
     hadBingo.current = false;
     setShowBingo(false);
     setConfirmLeave(false);
     setPlayer(null);
     setPhase('name');
   }, []);
+
+  // Remise à zéro depuis /reset (message du WebSocket) : chacun ressaisit son prénom
+  const onReset = useCallback(() => {
+    if (!storage.get('bingo-player')) return;
+    backToForm();
+    setNotice('La partie a été remise à zéro : ressaisis ton prénom pour recevoir une nouvelle grille.');
+  }, [backToForm]);
+  const participants = useParticipants(onReset);
+  const [toasts, dismissToast] = useBingoToasts(participants, player?.id);
 
   const handleError = useCallback((e) => {
     if (e.status === 404) backToForm();
@@ -493,7 +578,8 @@ export default function App() {
         onSubmit={join}
         busy={false}
         error={error}
-        themeToggle={<ThemeToggle theme={theme} onToggle={toggleTheme} className="welcome-theme" />}
+        notice={notice}
+        themeToggle={themeToggle}
       />
     );
   }
