@@ -1,36 +1,43 @@
 # Bingo des citations
 
-Petit site statique (nginx) : une grille de bingo tirée au hasard depuis `public/data/citations.csv`.
+Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo.
+
+React + Vite pour le front, Node (Express + WebSocket) pour le serveur, le tout dans Docker.
 
 ## Lancer
 
 ```sh
-make up      # docker, http://localhost:9000
-make         # liste des commandes
+cp .env.example .env   # facultatif : port, taille de grille, taux de shiny
+make up                # build + démarrage, http://localhost:8080
+make                   # liste des commandes
 ```
 
-Port différent : `make up PORT=8080`.
+Port différent : `make up PORT=9000` (ou `PORT=` dans `.env`).
+
+Après une modification de `src/` ou `server/index.js` : `make up` (reconstruit l'image).
+Après une modification de `server/quotes.json` ou de `.env` : `make restart`.
+L'état des joueurs est gardé en mémoire : tout redémarrage remet la partie à zéro.
+
+## Configuration (`.env`)
+
+- `PORT` : port de la machine hôte, 8080 par défaut.
+- `BINGO_GRID_SIZE` : taille de la grille, 5 par défaut (5×5). Il faut au moins N×N citations non shiny.
+- `BINGO_SHINY_RATE` : probabilité qu'une case soit une citation rare (0.05 par défaut).
+
+## Citations
+
+`server/quotes.json` : `text`, `type` (`classique`, `defi`, `culte`) et `shiny: true` pour les citations rares.
 
 ## Structure
 
 ```
-docker-compose.yml   nginx:alpine, sert ./public en lecture seule
+Dockerfile           build Vite puis image Node de production
+docker-compose.yml
 Makefile
-public/
-  index.html
-  css/style.css
-  js/bingo.js
-  data/citations.csv   ← la liste à éditer
+.env.example
+index.html, vite.config.js, package.json
+src/                 front React (App.jsx, styles.css)
+server/
+  index.js           API + WebSocket
+  quotes.json        ← la liste à éditer
 ```
-
-## Le CSV
-
-Colonnes : `citation,type,rare`
-
-- `type` : libre (`citation`, `événement`, `action`…) ; chaque type a sa couleur
-  (fixée dans `TYPE_HUES` de `js/bingo.js`, sinon calculée automatiquement).
-- `rare` : `oui` / `x` / `1`… → case « shiny » ✨.
-- Séparateur `,` ou `;` détecté automatiquement.
-
-Le CSV est relu à chaque « Nouvelle grille », pas besoin de redémarrer le conteneur.
-La grille en cours est gardée dans le navigateur (localStorage).

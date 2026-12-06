@@ -1,47 +1,65 @@
 # Bingo des citations
 
-Petit site statique : une grille de bingo tirée au hasard depuis un CSV de citations, servie par nginx dans Docker. Voir aussi `README.md` (à tenir à jour avec ce fichier).
+Appli de bingo multijoueur : chacun saisit son prénom, reçoit une grille tirée côté serveur, voit la liste des participants en direct, et une animation plein écran salue chaque bingo. Design issu de Claude Design (thème Quizzbox : le nom et le logo de l'entreprise ne doivent **jamais** apparaître sur le site). Voir aussi `README.md` (à tenir à jour avec ce fichier).
 
 ## Stack
 
-- **HTML + CSS + JavaScript vanilla**, sans framework, sans dépendance, sans étape de build : les fichiers de `public/` sont servis tels quels.
-- **nginx:alpine** (`docker-compose.yml`, conteneur `bingo`), qui monte `./public` en lecture seule.
-- **Docker seulement** : on ne sert pas le site en dehors de Docker (pas de `python -m http.server`, pas de `make serve`, retiré exprès).
+- **Front** : React 18 + Vite (`src/`), compilé dans `dist/` au build de l'image.
+- **Serveur** : Node 22, Express (API) + `ws` (WebSocket `/ws`), `server/index.js`. Il sert aussi `dist/`.
+- **Docker seulement** : `Dockerfile` multi-étapes (build Vite puis image Node de production), lancé par `docker-compose.yml` (conteneur `bingo`, image `bingod`). Pas de `npm run dev` ni de Node sur la machine hôte.
 
 ## Commandes
 
 Tout passe par le `Makefile` ; `make` seul affiche l'aide.
 
-- `make up` (port 9000 par défaut ; `make up PORT=8080`), `make down`, `make restart`
-- `make logs`, `make ps`, `make sh` (shell dans le conteneur nginx), `make open` (navigateur, `explorer.exe` sous WSL)
-- Une modification de `public/` est visible tout de suite (volume monté) : pas besoin de redémarrer. Une modification de `docker-compose.yml` demande `make restart`.
+- `make up` (build si besoin, port **8080** par défaut ; `make up PORT=9000` ou `PORT=` dans `.env`), `make down`, `make restart`, `make build`
+- `make logs` (suit les logs en continu, à ne pas lancer dans une commande qui doit se terminer : utiliser `docker logs --tail 50 bingo`), `make ps`, `make sh` (shell dans le conteneur), `make open` (navigateur, `explorer.exe` sous WSL)
+- Modification de `src/`, `server/index.js` ou `package.json` : `make up` (reconstruit l'image).
+- Modification de `server/quotes.json` (monté en lecture seule), de `.env` ou de `docker-compose.yml` : `make restart`.
+- Tout redémarrage remet la partie à zéro (joueurs gardés en mémoire).
 
 Le `Makefile` reprend l'interface de `../secret-santa/secret-santa-back/Makefile` : sections `## —— <emoji> Titre ——…`, cible `help` identique (grep/awk/sed, sections en jaune, cibles en vert), descriptions `## …` **en anglais**, variables regroupées (Variables, Containers, Executables), commandes silencieuses (`@`). Toute nouvelle cible suit ce modèle, est ajoutée à `.PHONY` et documentée ici.
+
+## Configuration (`.env`, copié depuis `.env.example`)
+
+Lu par docker compose (et par le `Makefile` pour `PORT`) :
+
+- `PORT` : port de la machine hôte, 8080 par défaut (le serveur écoute sur 3000 dans le conteneur).
+- `BINGO_GRID_SIZE` : taille N de la grille N×N, 5 par défaut (bornée entre 2 et 10). Il faut au moins N×N citations non shiny, sinon le serveur s'arrête au démarrage.
+- `BINGO_SHINY_RATE` : probabilité qu'une case soit une citation rare, 0.05 par défaut.
 
 ## Structure
 
 ```
-docker-compose.yml   nginx:alpine, sert ./public en lecture seule
+Dockerfile           build Vite puis image Node de production
+docker-compose.yml   conteneur bingo, port ${PORT:-8080}:3000, monte server/quotes.json
 Makefile
-public/              racine servie par nginx (nom choisi : pas de build, donc pas `src/`)
-  index.html
-  css/style.css
-  js/bingo.js
-  data/citations.csv   ← la liste à éditer (doit rester dans public/ : lue en HTTP par fetch)
+.env.example
+index.html           point d'entrée Vite
+vite.config.js
+package.json, package-lock.json
+src/
+  main.jsx
+  App.jsx            tout le front (formulaire, grille, participants, animation)
+  styles.css
+server/
+  index.js           API, WebSocket, tirage des grilles
+  quotes.json        ← la liste des citations à éditer
 ```
 
-## Fonctionnement (`public/js/bingo.js`)
+## Fonctionnement
 
-- `fetchItems()` lit `data/citations.csv` (`cache: 'no-store'`) à chaque « Nouvelle grille » ; `parseCSV()` détecte le séparateur `,` ou `;`.
-- Colonnes : `citation,type,rare`. `type` est libre ; sa couleur vient de `TYPE_HUES` (teinte 0–360) ou est calculée depuis le nom (`hueFor()`). `rare` vrai (`TRUE_VALUES` : `oui`, `x`, `1`…) → case « shiny ».
-- `newGrid()` prend la plus grande taille possible parmi 5, 4, 3 ; taille impaire → case `LIBRE` cochée au centre. Moins de 8 lignes → erreur.
-- La grille en cours est gardée dans `localStorage` (`STORAGE_KEY`). **Changer la forme de l'état sauvegardé impose d'incrémenter la version de `STORAGE_KEY`** (`bingo-citations-v2` → `v3`), sinon les grilles déjà sauvegardées casseront le rendu.
-- Si `fetch` échoue (fichier ouvert en `file://`), un sélecteur de fichier permet de charger le CSV à la main.
+- **Citations** (`server/quotes.json`) : `{ "quotes": [{ "text", "type", "shiny"? }] }`. Types fixes : `classique`, `defi`, `culte` ; un nouveau type demande de toucher `TYPE_LABELS` (`src/App.jsx`) et les classes `.type-…` (`src/styles.css`). `shiny: true` → citation rare, tirée avec la probabilité `BINGO_SHINY_RATE`.
+- **API** : `GET /api/config` (taille de grille), `POST /api/join` (`{ name }`, 24 caractères max → grille), `GET /api/players/:id`, `POST /api/players/:id/toggle` (`{ index }` → cocher/décocher, détection du bingo : ligne, colonne ou diagonale).
+- **WebSocket `/ws`** : diffuse `{ type: 'participants', participants: [{ id, name, marked, bingo }] }` à chaque changement ; le front se reconnecte tout seul.
+- **État** : les joueurs vivent en mémoire dans le serveur. Le navigateur ne garde que l'identifiant du joueur dans `localStorage` (`bingo-player`) pour reprendre sa grille au rechargement ; un identifiant inconnu (serveur redémarré) renvoie au formulaire. Changer la forme de ce qui est stocké dans `localStorage` impose de changer la clé.
+- Le skeleton de grille s'affiche au moins 700 ms (`MIN_SKELETON_MS`) pendant la génération.
 
 ## Style
 
 - Textes de l'interface en **français**. Commentaires du code en français, comme l'existant.
-- Rester simple : pas de bibliothèque ni d'outil de build sans demande explicite.
+- Pas de nouvelle dépendance npm sans demande explicite.
+- Ni nom ni logo Quizzbox sur le site ; seulement un rappel discret de leur orange (`--ember`).
 
 ## Git et pull requests
 
@@ -51,7 +69,7 @@ public/              racine servie par nginx (nom choisi : pas de build, donc pa
 - Claude peut **committer après chaque dev sans demander**, pousser la branche et **ouvrir la PR directement** (`gh pr create --base main`). Titre de la PR au même format que les commits.
 - Claude ne pousse jamais sur `main` et ne fusionne jamais une PR de sa propre initiative. Même quand l'utilisateur demande de fusionner, Claude **pose la question avant chaque fusion** (quelle PR, quelle méthode). Méthode habituelle : **squash and merge**.
 - Seule exception : le skill `/tests-valides [n]` (`.claude/skills/tests-valides/`). Le lancer vaut réponse : la PR visée, en squash, si toutes les cases de son plan de test sont cochées. Le skill enchaîne la fusion, la suppression de la branche (distante et locale) et la remise à jour de `main` en local.
-- Mettre à jour `README.md` et ce fichier dans la même PR quand une commande, la structure ou le format du CSV change.
+- Mettre à jour `README.md` et ce fichier dans la même PR quand une commande, la structure ou le format de `quotes.json` change.
 
 ### Corps de la PR
 
@@ -59,9 +77,9 @@ En français, sur le modèle de `../secret-santa` :
 
 1. Liste courte des changements (ce que fait la PR, fichiers ou fonctions clés).
 2. `## Vérifié` : ce que Claude a réellement vérifié (commande lancée, page ouverte, résultat), sans rien affirmer qui n'a pas été fait.
-3. `## Plan de test` : **les tests manuels que l'utilisateur fera dans l'application**, dès que le dev change quelque chose de visible ou d'utilisable (page, CSV, commande `make`, Docker). Une PR qui ne touche que de la doc peut s'en passer : l'écrire alors (« Pas de test manuel : documentation seulement »).
-   - Une case à cocher (`- [ ]`) par test, avec l'**action précise** (URL, commande, ligne de CSV à ajouter, clic) et le **résultat attendu** (texte affiché, couleur, état de la grille, sortie de la commande).
-   - Groupé par thème : préparation (`git switch <branche>`, `make up` ou `make restart`, données à mettre dans le CSV), puis chaque parcours touché, cas d'erreur et limites (CSV trop court, séparateur `;`, grille déjà sauvegardée dans `localStorage`), mobile (390 px) et ordinateur (1440 px) quand l'affichage change.
+3. `## Plan de test` : **les tests manuels que l'utilisateur fera dans l'application**, dès que le dev change quelque chose de visible ou d'utilisable (page, `quotes.json`, `.env`, commande `make`, Docker). Une PR qui ne touche que de la doc peut s'en passer : l'écrire alors (« Pas de test manuel : documentation seulement »).
+   - Une case à cocher (`- [ ]`) par test, avec l'**action précise** (URL, commande, citation à ajouter dans `quotes.json`, clic) et le **résultat attendu** (texte affiché, couleur, état de la grille, sortie de la commande).
+   - Groupé par thème : préparation (`git switch <branche>`, `make up` ou `make restart`, données à mettre dans `quotes.json` ou `.env`), puis chaque parcours touché, cas d'erreur et limites (pas assez de citations, serveur redémarré, joueur déjà enregistré dans `localStorage`, plusieurs onglets ou navigateurs pour le temps réel), mobile (390 px) et ordinateur (1440 px) quand l'affichage change.
    - Claude ne coche jamais les cases : c'est l'utilisateur qui teste et qui signale un test raté en commentaire de la PR.
    - Si la PR évolue (nouveau commit), Claude met le plan à jour dans le corps de la PR (`gh pr edit <n> --body-file …`).
 4. La ligne `🤖 Generated with [Claude Code](https://claude.com/claude-code)` à la fin.
