@@ -4,3 +4,4 @@ dist
 .claude
 .env
 *.zip
+.env.production.local

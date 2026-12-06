@@ -1,3 +1,6 @@
+# Dev (make up) : port publié sur la machine hôte. La prod, derrière Traefik, est dans compose.prod.yml.
+name: bingod
+
 services:
   bingo:
     build: .

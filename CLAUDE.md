@@ -6,7 +6,7 @@ Appli de bingo multijoueur : chacun saisit son prénom, reçoit une grille tiré
 
 - **Front** : React 18 + Vite (`src/`), compilé dans `dist/` au build de l'image.
 - **Serveur** : Node 22, Express (API) + `ws` (WebSocket `/ws`), `server/index.js`. Il sert aussi `dist/`.
-- **Docker seulement** : `Dockerfile` multi-étapes (build Vite puis image Node de production), lancé par `docker-compose.yml` (conteneur `bingo`, image `bingod`). Pas de `npm run dev` ni de Node sur la machine hôte.
+- **Docker seulement** : `Dockerfile` multi-étapes (build Vite puis image Node de production), deux façons de le lancer : `docker-compose.yml` pour le dev (projet `bingod`, conteneur `bingo`, image `bingod`, port publié) et `compose.prod.yml` pour la prod derrière Traefik (projet `bingod-prod`, conteneur `bingo-prod`, image `bingod:prod`, aucun port publié). Pas de `npm run dev` ni de Node sur la machine hôte.
 
 ## Commandes
 
@@ -18,10 +18,11 @@ Tout passe par le `Makefile` ; `make` seul affiche l'aide.
 - Modification de `src/`, `server/index.js` ou `package.json` : `make up` (reconstruit l'image).
 - Modification de `server/quotes.json` (monté en lecture seule), de `.env` ou de `docker-compose.yml` : `make restart`.
 - Tout redémarrage remet la partie à zéro (joueurs gardés en mémoire).
+- **Prod (Traefik)** : `make prod-env` (crée `.env.production.local` depuis `.env.production.dist`, ne l'écrase jamais), `make prod-check` (fichier présent, `HOST_NAME` renseigné, compose valide), `make prod-build`, `make prod-up` (build si besoin, crée `server/quotes.json` s'il manque), `make prod-down`, `make prod-restart`, `make prod-logs`, `make prod-ps`, `make prod-sh`. Mêmes règles que le dev : `make prod-up` après un changement de code, `make prod-restart` après `server/quotes.json` ou `.env.production.local`.
 
 Le `Makefile` reprend l'interface de `../secret-santa/secret-santa-back/Makefile` : sections `## —— <emoji> Titre ——…`, cible `help` identique (grep/awk/sed, sections en jaune, cibles en vert), descriptions `## …` **en anglais**, variables regroupées (Variables, Containers, Executables), commandes silencieuses (`@`). Toute nouvelle cible suit ce modèle, est ajoutée à `.PHONY` et documentée ici.
 
-## Configuration (`.env`, copié depuis `.env.example`)
+## Configuration du dev (`.env`, copié depuis `.env.example`)
 
 Lu par docker compose (et par le `Makefile` pour `PORT`) :
 
@@ -29,13 +30,21 @@ Lu par docker compose (et par le `Makefile` pour `PORT`) :
 - `BINGO_GRID_SIZE` : taille N de la grille N×N, 5 par défaut (bornée entre 2 et 10). Il faut au moins N×N citations non shiny (N×N − 1 si N est impair, la case centrale étant libre), sinon le serveur s'arrête au démarrage.
 - `BINGO_SHINY_RATE` : probabilité qu'une case soit une citation rare, 0.05 par défaut.
 
+## Production derrière Traefik (`compose.prod.yml`)
+
+- Variables dans `.env.production.local` (ignoré par git et par Docker), modèle versionné sans secret `.env.production.dist`. Lu seulement par `compose.prod.yml` (`--env-file`) : le `.env` du dev n'y entre pas. `HOST_NAME` (domaine, sans `https://`, obligatoire : le compose refuse de démarrer sans), `TRAEFIK_ENTRYPOINT` (`websecure` par défaut), `BINGO_GRID_SIZE`, `BINGO_SHINY_RATE`. **Toute nouvelle variable de production s'ajoute au modèle, avec un commentaire.**
+- Labels Traefik calqués sur `../secret-santa/secret-santa-front/compose.prod.yml` : routeur et service `bingod`, règle `Host(…)` sur `HOST_NAME`, `tls=true` sans `certresolver` (résolveur global du Traefik du serveur), port 3000 du conteneur, réseau Docker externe `web` (doit exister sur le serveur). Le WebSocket `/ws` passe par le même routeur, sans réglage.
+- Même `Dockerfile` et même `server/quotes.json` (monté en lecture seule) que le dev ; journaux Docker limités à 5 × 10 Mo.
+
 ## Structure
 
 ```
 Dockerfile           build Vite puis image Node de production
-docker-compose.yml   conteneur bingo, port ${PORT:-8080}:3000, monte server/quotes.json
+docker-compose.yml   dev : conteneur bingo, port ${PORT:-8080}:3000, monte server/quotes.json
+compose.prod.yml     prod : conteneur bingo-prod derrière Traefik (labels, réseau web)
 Makefile
-.env.example
+.env.example         variables du dev (→ .env)
+.env.production.dist variables de la prod (→ .env.production.local, non versionné)
 index.html           point d'entrée Vite (+ script qui pose le thème)
 vite.config.js
 package.json, package-lock.json
