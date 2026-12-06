@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -11,6 +11,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const GRID_SIZE = Math.min(10, Math.max(2, parseInt(process.env.BINGO_GRID_SIZE ?? '5', 10) || 5));
 const SHINY_RATE = Math.min(1, Math.max(0, Number(process.env.BINGO_SHINY_RATE ?? '0.05') || 0));
 const CELL_COUNT = GRID_SIZE * GRID_SIZE;
+// Mot de passe de la page /reset (remise à zéro de toute la partie) ; vide = remise à zéro désactivée
+const RESET_PASSWORD = process.env.BINGO_RESET_PASSWORD ?? '';
 // Grille impaire : la case centrale est libre (sans citation, toujours cochée)
 const FREE_INDEX = GRID_SIZE % 2 === 1 ? Math.floor(CELL_COUNT / 2) : null;
 const QUOTE_COUNT = FREE_INDEX === null ? CELL_COUNT : CELL_COUNT - 1;
@@ -25,6 +27,8 @@ if (regularPool.length < QUOTE_COUNT) {
   console.error(`Il faut au moins ${QUOTE_COUNT} citations non shiny dans quotes.json (trouvé : ${regularPool.length}).`);
   process.exit(1);
 }
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const shuffle = (list) => {
   const copy = [...list];
@@ -124,6 +128,25 @@ app.delete('/api/players/:id', (req, res) => {
   res.status(204).end();
 });
 
+// Comparaison à durée constante (les empreintes ont toujours la même longueur)
+const digest = (value) => createHash('sha256').update(String(value)).digest();
+const checkPassword = (value) => timingSafeEqual(digest(value), digest(RESET_PASSWORD));
+
+// Remise à zéro de toute la partie : supprime tous les joueurs et renvoie chacun au formulaire
+app.post('/api/reset', async (req, res) => {
+  if (!RESET_PASSWORD) return res.status(403).json({ error: 'Remise à zéro désactivée : BINGO_RESET_PASSWORD est vide.' });
+  if (!checkPassword(req.body?.password ?? '')) {
+    await wait(800); // freine les essais en série
+    return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  }
+  const removed = players.size;
+  players.clear();
+  broadcast(JSON.stringify({ type: 'reset' }));
+  broadcast();
+  console.log(`Partie remise à zéro (${removed} grille(s) supprimée(s)).`);
+  res.json({ removed });
+});
+
 const dist = path.join(__dirname, '..', 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist));
@@ -137,8 +160,7 @@ function snapshot() {
   const list = [...players.values()].sort((a, b) => a.joinedAt - b.joinedAt).map(publicPlayer);
   return JSON.stringify({ type: 'participants', participants: list });
 }
-function broadcast() {
-  const message = snapshot();
+function broadcast(message = snapshot()) {
   for (const client of wss.clients) if (client.readyState === 1) client.send(message);
 }
 wss.on('connection', (socket) => socket.send(snapshot()));
