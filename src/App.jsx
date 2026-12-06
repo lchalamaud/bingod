@@ -24,8 +24,9 @@ async function api(url, options) {
   return data;
 }
 
+// null tant que la première liste n'est pas arrivée
 function useParticipants() {
-  const [participants, setParticipants] = useState([]);
+  const [participants, setParticipants] = useState(null);
   useEffect(() => {
     let socket;
     let retry;
@@ -49,6 +50,29 @@ function useParticipants() {
     };
   }, []);
   return participants;
+}
+
+// Notifications : un autre joueur passe en bingo entre deux listes reçues.
+// La première liste sert de référence (pas de notification pour les bingos déjà faits).
+const TOAST_MS = 5000;
+const MAX_TOASTS = 3;
+
+function useBingoToasts(participants, selfId) {
+  const [toasts, setToasts] = useState([]);
+  const previous = useRef(null);
+  const nextId = useRef(0);
+  useEffect(() => {
+    if (!participants) return;
+    const prev = previous.current;
+    previous.current = new Map(participants.map((p) => [p.id, p.bingo]));
+    if (!prev) return;
+    const fresh = participants
+      .filter((p) => p.bingo && !prev.get(p.id) && p.id !== selfId)
+      .map((p) => ({ id: ++nextId.current, name: p.name }));
+    if (fresh.length) setToasts((list) => [...list, ...fresh].slice(-MAX_TOASTS));
+  }, [participants, selfId]);
+  const dismiss = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), []);
+  return [toasts, dismiss];
 }
 
 // Thème clair/sombre : index.html pose data-theme avant le premier affichage.
@@ -88,6 +112,7 @@ const SUN_ICON = [
   'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M12 2v2', 'M12 20v2', 'M2 12h2', 'M20 12h2',
   'M4.9 4.9l1.4 1.4', 'M17.7 17.7l1.4 1.4', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4',
 ];
+const CLOSE_ICON = ['M6 6l12 12', 'M18 6L6 18'];
 const MOON_ICON = ['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'];
 
 // Affiche l'icône du thème vers lequel on bascule
@@ -235,7 +260,7 @@ function Participants({ participants, selfId, total }) {
       <h2>Participants <span className="count">{participants.length}</span></h2>
       <ul>
         {participants.map((p) => (
-          <li key={p.id} className={p.id === selfId ? 'self' : undefined}>
+          <li key={p.id} className={[p.id === selfId && 'self', p.bingo && 'is-bingo'].filter(Boolean).join(' ') || undefined}>
             <span className={`avatar tint-${(p.name.charCodeAt(0) || 0) % 3}`} aria-hidden="true">{p.name[0]?.toUpperCase()}</span>
             <span className="p-name">{p.name}</span>
             {p.bingo
@@ -245,6 +270,30 @@ function Participants({ participants, selfId, total }) {
         ))}
       </ul>
     </aside>
+  );
+}
+
+function Toast({ toast, onDismiss }) {
+  useEffect(() => {
+    const timer = setTimeout(() => onDismiss(toast.id), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast.id, onDismiss]);
+  return (
+    <div className="toast">
+      <span className={`avatar tint-${(toast.name.charCodeAt(0) || 0) % 3}`} aria-hidden="true">{toast.name[0]?.toUpperCase()}</span>
+      <p className="toast-text"><strong>{toast.name}</strong> a fait bingo !</p>
+      <button className="toast-close" type="button" onClick={() => onDismiss(toast.id)} aria-label="Fermer la notification">
+        <Icon paths={CLOSE_ICON} />
+      </button>
+    </div>
+  );
+}
+
+function Toasts({ toasts, onDismiss }) {
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {toasts.map((t) => <Toast key={t.id} toast={t} onDismiss={onDismiss} />)}
+    </div>
   );
 }
 
@@ -299,6 +348,7 @@ export default function App() {
   const [showBingo, setShowBingo] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const participants = useParticipants();
+  const [toasts, dismissToast] = useBingoToasts(participants, player?.id);
   const [theme, toggleTheme] = useTheme();
   const hadBingo = useRef(false);
 
@@ -470,7 +520,8 @@ export default function App() {
           )}
         </footer>
       </main>
-      <Participants participants={participants} selfId={player?.id} total={total} />
+      <Participants participants={participants ?? []} selfId={player?.id} total={total} />
+      <Toasts toasts={toasts} onDismiss={dismissToast} />
       {showBingo && <BingoOverlay onClose={() => setShowBingo(false)} />}
     </div>
   );
