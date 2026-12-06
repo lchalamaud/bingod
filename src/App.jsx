@@ -51,6 +51,32 @@ function useParticipants() {
   return participants;
 }
 
+// Thème clair/sombre : index.html pose data-theme avant le premier affichage.
+// Sans choix enregistré, on suit le thème du système, y compris s'il change en cours de route.
+const THEME_KEY = 'bingo-theme';
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function useTheme() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme
+    || (darkQuery.matches ? 'dark' : 'light'));
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  useEffect(() => {
+    const onChange = (e) => {
+      if (!storage.get(THEME_KEY)) setTheme(e.matches ? 'dark' : 'light');
+    };
+    darkQuery.addEventListener('change', onChange);
+    return () => darkQuery.removeEventListener('change', onChange);
+  }, []);
+  const toggleTheme = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    storage.set(THEME_KEY, next);
+    setTheme(next);
+  }, [theme]);
+  return [theme, toggleTheme];
+}
+
 // Icônes des boutons (tracés du design)
 const CHECK_PATH = 'M4 12.5l5 5L20 6.5';
 const Icon = ({ paths }) => (
@@ -58,6 +84,22 @@ const Icon = ({ paths }) => (
 );
 const RESET_ICON = ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5'];
 const TRASH_ICON = ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'];
+const SUN_ICON = [
+  'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M12 2v2', 'M12 20v2', 'M2 12h2', 'M20 12h2',
+  'M4.9 4.9l1.4 1.4', 'M17.7 17.7l1.4 1.4', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4',
+];
+const MOON_ICON = ['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'];
+
+// Affiche l'icône du thème vers lequel on bascule
+function ThemeToggle({ theme, onToggle, className = '' }) {
+  const toLight = theme === 'dark';
+  const label = toLight ? 'Passer au thème clair' : 'Passer au thème sombre';
+  return (
+    <button className={`btn btn-soft btn-icon ${className}`.trim()} type="button" onClick={onToggle} aria-label={label} title={label}>
+      <Icon paths={toLight ? SUN_ICON : MOON_ICON} />
+    </button>
+  );
+}
 
 // Aperçu décoratif de l'accueil (3×3 incliné)
 const PREVIEW = [
@@ -85,10 +127,11 @@ const cellClasses = (cell, marked, winning) => [
   winning && 'winning',
 ].filter(Boolean).join(' ');
 
-function NameForm({ onSubmit, busy, error }) {
+function NameForm({ onSubmit, busy, error, themeToggle }) {
   const [name, setName] = useState('');
   return (
     <div className="welcome">
+      {themeToggle}
       <div className="welcome-inner">
         <main className="welcome-main">
           <h1 className="welcome-title">Bingod<span className="dot">.</span></h1>
@@ -256,6 +299,7 @@ export default function App() {
   const [showBingo, setShowBingo] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const participants = useParticipants();
+  const [theme, toggleTheme] = useTheme();
   const hadBingo = useRef(false);
 
   useEffect(() => {
@@ -361,7 +405,16 @@ export default function App() {
   }, [player, backToForm]);
 
   if (phase === 'boot') return null;
-  if (phase === 'name') return <NameForm onSubmit={join} busy={false} error={error} />;
+  if (phase === 'name') {
+    return (
+      <NameForm
+        onSubmit={join}
+        busy={false}
+        error={error}
+        themeToggle={<ThemeToggle theme={theme} onToggle={toggleTheme} className="welcome-theme" />}
+      />
+    );
+  }
 
   const total = gridSize * gridSize;
   const marked = new Set(player?.marked ?? []);
@@ -373,7 +426,10 @@ export default function App() {
       <main className="board">
         <header className="board-head">
           <h1>Bingod<span className="dot">.</span></h1>
-          {player && <p className="hello">{player.name} · {marked.size}/{total} cases</p>}
+          <div className="board-meta">
+            {player && <p className="hello">{player.name} · {marked.size}/{total} cases</p>}
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          </div>
         </header>
         {phase === 'loading' || !player ? (
           <SkeletonGrid size={gridSize} />
