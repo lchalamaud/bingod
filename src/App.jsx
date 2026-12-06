@@ -112,7 +112,6 @@ const SUN_ICON = [
   'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M12 2v2', 'M12 20v2', 'M2 12h2', 'M20 12h2',
   'M4.9 4.9l1.4 1.4', 'M17.7 17.7l1.4 1.4', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4',
 ];
-const CLOSE_ICON = ['M6 6l12 12', 'M18 6L6 18'];
 const MOON_ICON = ['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'];
 
 // Affiche l'icône du thème vers lequel on bascule
@@ -273,17 +272,42 @@ function Participants({ participants, selfId, total }) {
   );
 }
 
+// Notification : surgit du bas, confettis projetés au-dessus ; un clic la ferme
 function Toast({ toast, onDismiss }) {
+  const bits = useMemo(
+    () => Array.from({ length: 22 }, (_, i) => ({
+      left: 10 + Math.random() * 80,
+      x: (Math.random() * 2 - 1) * 120,
+      y: -(50 + Math.random() * 90),
+      r: (Math.random() * 2 - 1) * 540,
+      delay: 120 + Math.random() * 160,
+      w: 6 + Math.round(Math.random() * 3),
+      h: 9 + Math.round(Math.random() * 6),
+      color: i % 7,
+    })),
+    [],
+  );
   useEffect(() => {
     const timer = setTimeout(() => onDismiss(toast.id), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast.id, onDismiss]);
   return (
     <div className="toast">
-      <span className={`avatar tint-${(toast.name.charCodeAt(0) || 0) % 3}`} aria-hidden="true">{toast.name[0]?.toUpperCase()}</span>
-      <p className="toast-text"><strong>{toast.name}</strong> a fait bingo !</p>
-      <button className="toast-close" type="button" onClick={() => onDismiss(toast.id)} aria-label="Fermer la notification">
-        <Icon paths={CLOSE_ICON} />
+      {bits.map((b, i) => (
+        <span
+          key={i}
+          className={`toast-conf k${b.color}`}
+          aria-hidden="true"
+          style={{
+            left: `${b.left}%`, width: b.w, height: b.h, animationDelay: `${b.delay}ms`,
+            '--x': `${b.x}px`, '--y': `${b.y}px`, '--r': `${b.r}deg`,
+          }}
+        />
+      ))}
+      <button className="toast-card" type="button" onClick={() => onDismiss(toast.id)} title="Fermer">
+        <span className={`avatar tint-${(toast.name.charCodeAt(0) || 0) % 3}`} aria-hidden="true">{toast.name[0]?.toUpperCase()}</span>
+        <span className="toast-name">{toast.name}</span>
+        <span className="toast-bingo">BINGO{'\u00a0'}!!!</span>
       </button>
     </div>
   );
