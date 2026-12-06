@@ -17,6 +17,8 @@ const QUOTE_COUNT = FREE_INDEX === null ? CELL_COUNT : CELL_COUNT - 1;
 const freeMarks = () => new Set(FREE_INDEX === null ? [] : [FREE_INDEX]);
 
 const { quotes } = JSON.parse(readFileSync(path.join(__dirname, 'quotes.json'), 'utf8'));
+// Types libres, dans l'ordre de première apparition (le front en tire la couleur et la légende)
+const TYPES = [...new Set(quotes.map((q) => String(q.type ?? '').trim()).filter(Boolean))];
 const regularPool = quotes.filter((q) => !q.shiny);
 const shinyPool = quotes.filter((q) => q.shiny);
 if (regularPool.length < QUOTE_COUNT) {
@@ -44,7 +46,7 @@ function generateGrid() {
     }
     const useShiny = shiny.length > 0 && Math.random() < SHINY_RATE;
     const quote = useShiny ? shiny.pop() : regular.pop();
-    cells.push({ text: quote.text, type: quote.type, shiny: Boolean(quote.shiny) });
+    cells.push({ text: quote.text, type: String(quote.type ?? '').trim(), shiny: Boolean(quote.shiny) });
   }
   return cells;
 }
@@ -77,7 +79,7 @@ const privateState = (p) => ({
 const app = express();
 app.use(express.json());
 
-app.get('/api/config', (_req, res) => res.json({ gridSize: GRID_SIZE }));
+app.get('/api/config', (_req, res) => res.json({ gridSize: GRID_SIZE, types: TYPES }));
 
 app.post('/api/join', (req, res) => {
   const name = String(req.body?.name ?? '').trim().slice(0, 24);
