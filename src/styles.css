@@ -187,7 +187,6 @@ button.cell.shiny:hover { transform: perspective(500px) rotateX(var(--ry)) rotat
 @media (max-width: 600px) {
   .toasts { bottom: var(--space-3); }
 }
-}
 
 /* Animation plein écran */
 .overlay { position: fixed; inset: 0; z-index: 50; background: var(--veil); display: grid; place-items: center; overflow: hidden; animation: fade .3s ease both; }
