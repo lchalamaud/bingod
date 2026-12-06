@@ -2,6 +2,8 @@
 
 Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo. Quand un autre joueur fait bingo, une notification festive surgit du bas de l'écran (son prénom, « BINGO !!! » et des confettis), et son nom tremble régulièrement dans la liste des participants. Quand la grille est de taille impaire, la case centrale est libre et toujours cochée. Sous la grille, « Réinitialiser ma grille » remet les coches à zéro et « Retirer ma grille » quitte la partie (après confirmation). Un bouton soleil/lune bascule entre thème clair et sombre (par défaut, celui du système ; le choix est mémorisé dans le navigateur).
 
+La page `/reset` (sans lien dans l'interface) remet toute la partie à zéro après saisie du mot de passe `BINGO_RESET_PASSWORD` : toutes les grilles sont supprimées et chaque joueur revient au formulaire pour ressaisir son prénom.
+
 React + Vite pour le front, Node (Express + WebSocket) pour le serveur, le tout dans Docker.
 
 ## Lancer
@@ -36,6 +38,7 @@ Aucun port n'est publié : Traefik sert les pages, l'API et le WebSocket. `make 
 - `PORT` : port de la machine hôte, 8080 par défaut.
 - `BINGO_GRID_SIZE` : taille de la grille, 5 par défaut (5×5). Il faut au moins N×N citations non shiny (N×N − 1 si N est impair : la case centrale est libre).
 - `BINGO_SHINY_RATE` : probabilité qu'une case soit une citation rare (0.05 par défaut).
+- `BINGO_RESET_PASSWORD` : mot de passe de la page `/reset` (remise à zéro de toute la partie). Vide par défaut : la page refuse toute remise à zéro. En prod, dans `.env.production.local`.
 
 ## Citations
 
