@@ -9,6 +9,7 @@ React + Vite pour le front, Node (Express + WebSocket) pour le serveur, le tout 
 ```sh
 cp .env.example .env   # facultatif : port, taille de grille, taux de shiny
 make up                # build + démarrage, http://localhost:8080
+                       # (crée server/quotes.json depuis l'exemple s'il manque)
 make                   # liste des commandes
 ```
 
@@ -26,7 +27,7 @@ L'état des joueurs est gardé en mémoire : tout redémarrage remet la partie �
 
 ## Citations
 
-`server/quotes.json` : `text`, `type` (`classique`, `defi`, `culte`) et `shiny: true` pour les citations rares.
+`server/quotes.json` (non versionné) : `text`, `type` (`classique`, `defi`, `culte`) et `shiny: true` pour les citations rares. `server/quotes.example.json` (versionné) montre comment le remplir ; `make up` (ou `make quotes`) le copie en `server/quotes.json` si ce dernier manque.
 
 ## Structure
 
@@ -39,5 +40,6 @@ index.html, vite.config.js, package.json
 src/                 front React (App.jsx, styles.css)
 server/
   index.js           API + WebSocket
-  quotes.json        ← la liste à éditer
+  quotes.example.json  exemple de liste (versionné)
+  quotes.json        ← la liste à éditer (non versionnée, copiée de l'exemple)
 ```

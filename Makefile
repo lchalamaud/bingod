@@ -4,6 +4,7 @@
 ENV_PORT := $(shell sed -n 's/^PORT=//p' .env 2>/dev/null)
 PORT     ?= $(or $(ENV_PORT),8080)
 URL      := http://localhost:$(PORT)
+QUOTES   := server/quotes.json
 
 export PORT
 
@@ -16,7 +17,7 @@ DOCKER_COMP = $(shell $(DOCKER) compose version >/dev/null 2>&1 && echo "$(DOCKE
 
 # Misc
 .DEFAULT_GOAL := help
-.PHONY: help build up down restart logs ps sh open
+.PHONY: help build up down restart logs ps sh open quotes
 
 ## —— 🎱 Bingo des citations ———————————————————————————————————————————————————
 help: ## Outputs this help screen
@@ -26,7 +27,7 @@ help: ## Outputs this help screen
 build: ## Build the bingo image (front build + Node server)
 	@$(DOCKER_COMP) build
 
-up: ## Build if needed and start the bingo (detached) — another port: make up PORT=9000
+up: $(QUOTES) ## Build if needed and start the bingo (detached) — another port: make up PORT=9000
 	@$(DOCKER_COMP) up -d --build --remove-orphans
 	@echo "→ $(URL)"
 
@@ -43,6 +44,13 @@ ps: ## Show the container status
 
 sh: ## Connect to the bingo container shell
 	@$(DOCKER) exec -it $(CONTAINER_BINGO) sh
+
+## —— 📝 Quotes ————————————————————————————————————————————————————————————————
+quotes: $(QUOTES) ## Create server/quotes.json from server/quotes.example.json if missing
+
+$(QUOTES):
+	@cp server/quotes.example.json $@
+	@echo "→ $@ created from server/quotes.example.json: fill it with your quotes"
 
 ## —— 🌐 Browser ———————————————————————————————————————————————————————————————
 open: ## Open the bingo in the browser
