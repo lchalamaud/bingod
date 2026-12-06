@@ -19,6 +19,17 @@ Après une modification de `src/` ou `server/index.js` : `make up` (reconstruit 
 Après une modification de `server/quotes.json` ou de `.env` : `make restart`.
 L'état des joueurs est gardé en mémoire : tout redémarrage remet la partie à zéro.
 
+## Production (derrière Traefik)
+
+Sur le serveur, à côté d'un Traefik qui écoute le réseau Docker `web` :
+
+```sh
+make prod-env      # crée .env.production.local : renseigner HOST_NAME (domaine)
+make prod-up       # build + démarrage du conteneur bingo-prod, servi en https://HOST_NAME
+```
+
+Aucun port n'est publié : Traefik sert les pages, l'API et le WebSocket. `make prod-restart` après une modification de `server/quotes.json` ou de `.env.production.local`, `make prod-logs` pour les journaux, `make prod-down` pour arrêter. Le dev (`make up`) et la prod sont deux projets Docker distincts : arrêter l'un ne touche pas l'autre.
+
 ## Configuration (`.env`)
 
 - `PORT` : port de la machine hôte, 8080 par défaut.
@@ -33,9 +44,11 @@ L'état des joueurs est gardé en mémoire : tout redémarrage remet la partie �
 
 ```
 Dockerfile           build Vite puis image Node de production
-docker-compose.yml
+docker-compose.yml   dev (port publié)
+compose.prod.yml     prod derrière Traefik
 Makefile
-.env.example
+.env.example         variables du dev (→ .env)
+.env.production.dist variables de la prod (→ .env.production.local)
 index.html, vite.config.js, package.json
 src/                 front React (App.jsx, styles.css)
 server/
