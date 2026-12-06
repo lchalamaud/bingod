@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+server/quotes.json
+.env.production.local

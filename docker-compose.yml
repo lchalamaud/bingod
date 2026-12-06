@@ -1,9 +1,18 @@
+# Dev (make up) : port publié sur la machine hôte. La prod, derrière Traefik, est dans compose.prod.yml.
+name: bingod
+
 services:
   bingo:
-    image: nginx:alpine
+    build: .
+    image: bingod
     container_name: bingo
+    init: true
     ports:
-      - "${PORT:-9000}:80"
+      - "${PORT:-8080}:3000"
+    environment:
+      PORT: 3000
+      BINGO_GRID_SIZE: ${BINGO_GRID_SIZE:-5}
+      BINGO_SHINY_RATE: ${BINGO_SHINY_RATE:-0.05}
     volumes:
-      - ./site:/usr/share/nginx/html:ro
+      - ./server/quotes.json:/app/server/quotes.json:ro
     restart: unless-stopped

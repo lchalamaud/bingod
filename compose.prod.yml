@@ -1,0 +1,39 @@
+# Production : même image que le dev (Dockerfile), servie par le Traefik du serveur, sans port publié.
+# Valeurs lues dans `.env.production.local` (ignoré par git, créé par `make prod-env` depuis `.env.production.dist`).
+# Nom de projet distinct du dev : `make down` ne touche pas au conteneur de prod, et inversement.
+name: bingod-prod
+
+services:
+  bingo:
+    container_name: bingo-prod
+    image: bingod:prod
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      BINGO_GRID_SIZE: ${BINGO_GRID_SIZE:-5}
+      BINGO_SHINY_RATE: ${BINGO_SHINY_RATE:-0.05}
+    volumes:
+      - ./server/quotes.json:/app/server/quotes.json:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      # Tout le domaine : pages, API et WebSocket `/ws` (Traefik relaie l'upgrade sans réglage).
+      - "traefik.http.routers.bingod.rule=Host(`${HOST_NAME:?HOST_NAME manquant dans .env.production.local}`)"
+      - "traefik.http.routers.bingod.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      # Certificat : résolveur global du Traefik du serveur (pas de `certresolver` par routeur).
+      - "traefik.http.routers.bingod.tls=true"
+      - "traefik.http.routers.bingod.service=bingod"
+      - "traefik.http.services.bingod.loadbalancer.server.port=3000"
+    networks:
+      - web
+
+networks:
+  web:
+    external: true
