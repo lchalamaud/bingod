@@ -6,7 +6,6 @@ Petit site statique (nginx) : une grille de bingo tirée au hasard depuis `publi
 
 ```sh
 make up      # docker, http://localhost:9000
-make serve   # sans docker (python3)
 make         # liste des commandes
 ```
 
