@@ -48,6 +48,21 @@ public/              racine servie par nginx (nom choisi : pas de build, donc pa
 - **On travaille en PR** : jamais de commit direct sur `main`.
 - Pour chaque dev : partir de `main` à jour, créer une branche `<type>/<slug>` avec `type` parmi `feature`, `fix`, `doc`, `refactor`, `chore`, `release` (ex. `feature/grid-size-choice`, `fix/csv-semicolon`, `doc/claude-md`) ; slug court, en anglais, en kebab-case.
 - **Messages de commit** : shortcode [gitmoji](https://gitmoji.dev) + nom de la feature **en anglais**, ex. `:sparkles: Add grid size choice`, `:bug: Fix semicolon CSV parsing`, `:truck: Rename site directory to public`, `:memo: Add CLAUDE.md`.
-- Claude peut **committer après chaque dev sans demander**, pousser la branche et **ouvrir la PR directement** (`gh pr create`). Titre de la PR au même format que les commits.
+- Claude peut **committer après chaque dev sans demander**, pousser la branche et **ouvrir la PR directement** (`gh pr create --base main`). Titre de la PR au même format que les commits.
 - Claude ne merge jamais une PR et ne pousse jamais sur `main`.
 - Mettre à jour `README.md` et ce fichier dans la même PR quand une commande, la structure ou le format du CSV change.
+
+### Corps de la PR
+
+En français, sur le modèle de `../secret-santa` :
+
+1. Liste courte des changements (ce que fait la PR, fichiers ou fonctions clés).
+2. `## Vérifié` : ce que Claude a réellement vérifié (commande lancée, page ouverte, résultat), sans rien affirmer qui n'a pas été fait.
+3. `## Plan de test` : **les tests manuels que l'utilisateur fera dans l'application**, dès que le dev change quelque chose de visible ou d'utilisable (page, CSV, commande `make`, Docker). Une PR qui ne touche que de la doc peut s'en passer : l'écrire alors (« Pas de test manuel : documentation seulement »).
+   - Une case à cocher (`- [ ]`) par test, avec l'**action précise** (URL, commande, ligne de CSV à ajouter, clic) et le **résultat attendu** (texte affiché, couleur, état de la grille, sortie de la commande).
+   - Groupé par thème : préparation (`git switch <branche>`, `make up` ou `make restart`, données à mettre dans le CSV), puis chaque parcours touché, cas d'erreur et limites (CSV trop court, séparateur `;`, grille déjà sauvegardée dans `localStorage`), mobile (390 px) et ordinateur (1440 px) quand l'affichage change.
+   - Claude ne coche jamais les cases : c'est l'utilisateur qui teste et qui signale un test raté en commentaire de la PR.
+   - Si la PR évolue (nouveau commit), Claude met le plan à jour dans le corps de la PR (`gh pr edit <n> --body-file …`).
+4. La ligne `🤖 Generated with [Claude Code](https://claude.com/claude-code)` à la fin.
+
+En fin de dev, le message de Claude se termine par le lien de la PR qui porte le plan de test.
