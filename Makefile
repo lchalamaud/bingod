@@ -1,8 +1,9 @@
 #!make
 
-# Variables
-PORT ?= 9000
-URL  := http://localhost:$(PORT)
+# Variables (PORT : ligne de commande, sinon .env, sinon 8080)
+ENV_PORT := $(shell sed -n 's/^PORT=//p' .env 2>/dev/null)
+PORT     ?= $(or $(ENV_PORT),8080)
+URL      := http://localhost:$(PORT)
 
 export PORT
 
@@ -15,29 +16,32 @@ DOCKER_COMP = $(shell $(DOCKER) compose version >/dev/null 2>&1 && echo "$(DOCKE
 
 # Misc
 .DEFAULT_GOAL := help
-.PHONY: help up down restart logs ps sh open
+.PHONY: help build up down restart logs ps sh open
 
 ## —— 🎱 Bingo des citations ———————————————————————————————————————————————————
 help: ## Outputs this help screen
 	@grep -E '(^[a-zA-Z0-9\./_-]+:.*?##.*$$)|(^##)' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}{printf "\033[32m%-30s\033[0m %s\n", $$1, $$2}' | sed -e 's/\[32m##/[33m/'
 
 ## —— 🐳 Docker ————————————————————————————————————————————————————————————————
-up: ## Start the bingo (nginx, detached) — another port: make up PORT=8080
-	@$(DOCKER_COMP) up -d --remove-orphans
+build: ## Build the bingo image (front build + Node server)
+	@$(DOCKER_COMP) build
+
+up: ## Build if needed and start the bingo (detached) — another port: make up PORT=9000
+	@$(DOCKER_COMP) up -d --build --remove-orphans
 	@echo "→ $(URL)"
 
-down: ## Stop and remove the bingo container
+down: ## Stop and remove the bingo container (resets the game)
 	@$(DOCKER_COMP) down --remove-orphans
 
-restart: down up ## Restart the bingo (needed after a change to docker-compose.yml)
+restart: down up ## Restart the bingo (after editing quotes.json, .env or docker-compose.yml)
 
-logs: ## Follow the nginx logs
+logs: ## Follow the server logs
 	@$(DOCKER_COMP) logs -f --tail=100
 
 ps: ## Show the container status
 	@$(DOCKER_COMP) ps
 
-sh: ## Connect to the nginx container shell
+sh: ## Connect to the bingo container shell
 	@$(DOCKER) exec -it $(CONTAINER_BINGO) sh
 
 ## —— 🌐 Browser ———————————————————————————————————————————————————————————————
