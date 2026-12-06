@@ -1,6 +1,6 @@
 # Bingo des citations
 
-Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo. Sous la grille, « Décocher tout » remet les coches à zéro et « Retirer ma grille » quitte la partie.
+Bingo multijoueur : on saisit son prénom, on reçoit une grille tirée côté serveur, on voit les participants en direct, et une animation plein écran salue chaque bingo. Quand la grille est de taille impaire, la case centrale est libre et toujours cochée. Sous la grille, « Réinitialiser ma grille » remet les coches à zéro et « Retirer ma grille » quitte la partie (après confirmation).
 
 React + Vite pour le front, Node (Express + WebSocket) pour le serveur, le tout dans Docker.
 
@@ -21,7 +21,7 @@ L'état des joueurs est gardé en mémoire : tout redémarrage remet la partie �
 ## Configuration (`.env`)
 
 - `PORT` : port de la machine hôte, 8080 par défaut.
-- `BINGO_GRID_SIZE` : taille de la grille, 5 par défaut (5×5). Il faut au moins N×N citations non shiny.
+- `BINGO_GRID_SIZE` : taille de la grille, 5 par défaut (5×5). Il faut au moins N×N citations non shiny (N×N − 1 si N est impair : la case centrale est libre).
 - `BINGO_SHINY_RATE` : probabilité qu'une case soit une citation rare (0.05 par défaut).
 
 ## Citations
