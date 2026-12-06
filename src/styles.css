@@ -154,6 +154,39 @@ button.cell.shiny:hover { transform: perspective(500px) rotateX(var(--ry)) rotat
 .p-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-progress { font-size: 13px; color: var(--ink-muted); }
 .p-bingo { font-size: 12px; font-weight: 700; color: var(--ember-ink); text-transform: uppercase; letter-spacing: .06em; }
+/* Joueur en bingo : fond orangé et secousse toutes les --shake-every (la secousse occupe le début du cycle) */
+.participants { --shake-every: 4s; }
+.participants li.is-bingo { background: color-mix(in srgb, var(--ember) 12%, transparent); animation: shaky var(--shake-every) ease-in-out infinite; }
+@keyframes shaky {
+  0%, 14%, 100% { transform: none; }
+  2% { transform: translateX(-1.5px) rotate(-.6deg); }
+  4% { transform: translateX(1.5px) rotate(.6deg); }
+  6% { transform: translateX(-1px) rotate(-.4deg); }
+  8% { transform: translateX(1px) rotate(.4deg); }
+  10% { transform: translateX(-.5px); }
+}
+
+/* Notifications : bingo d'un autre joueur, en bas au centre */
+.toasts { position: fixed; z-index: 60; left: 50%; bottom: var(--space-6); transform: translateX(-50%); display: grid; gap: var(--space-3); width: min(360px, calc(100vw - 2 * var(--space-3))); pointer-events: none; }
+.toast { position: relative; animation: toast-pop .55s cubic-bezier(.2, 1.6, .4, 1) both; }
+.toast-card { position: relative; z-index: 1; display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2); border: 0; border-radius: var(--radius-pill); background: var(--ink); color: var(--surface-100); text-align: left; cursor: pointer; pointer-events: auto; box-shadow: 0 0 0 2px var(--ember), 0 5px 0 var(--ember-ink), 0 14px 28px rgba(0, 0, 0, .3); }
+.toast-card .avatar { width: 40px; height: 40px; font-size: 17px; }
+.toast-name { flex: 1; min-width: 0; font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast-bingo { flex: none; font-family: var(--font-display); font-size: 24px; line-height: 1; font-weight: 800; letter-spacing: -.01em; color: var(--ember); animation: bingo-wiggle .9s .45s ease-in-out both; }
+:root[data-theme="dark"] .toast-bingo { color: #B8480A; }
+.toast-card:focus-visible { outline-color: var(--ember); outline-offset: 4px; }
+/* Confettis : partent de derrière la notification et retombent au-dessus */
+.toast-conf { position: absolute; z-index: 0; top: 40%; border-radius: 2px; opacity: 0; animation: toast-burst 1.3s cubic-bezier(.15, .7, .4, 1) both; }
+@keyframes toast-pop { from { opacity: 0; transform: translateY(120%) scale(.6); } 60% { opacity: 1; } }
+@keyframes toast-burst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(.5); }
+  55% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 40px)) rotate(calc(var(--r) * 1.5)) scale(1); }
+}
+@keyframes bingo-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-6deg) scale(1.15); } 45% { transform: rotate(5deg) scale(1.1); } 70% { transform: rotate(-2deg); } }
+@media (max-width: 600px) {
+  .toasts { bottom: var(--space-3); }
+}
 
 /* Animation plein écran */
 .overlay { position: fixed; inset: 0; z-index: 50; background: var(--veil); display: grid; place-items: center; overflow: hidden; animation: fade .3s ease both; }
@@ -178,7 +211,8 @@ button.cell.shiny:hover { transform: perspective(500px) rotateX(var(--ry)) rotat
 @keyframes ripple { from { transform: scale(.2); opacity: .9; } to { transform: scale(2.8); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cell.shiny, .cell.shiny::before, .cell.shiny::after, .spark, .cell.skeleton, .cell.winning, .done, .overlay, .overlay-word span, .ring, .conf, .piece { animation: none; }
+  .cell.shiny, .cell.shiny::before, .cell.shiny::after, .spark, .cell.skeleton, .cell.winning, .done, .overlay, .overlay-word span, .ring, .conf, .piece, .participants li.is-bingo, .toast, .toast-bingo { animation: none; }
+  .toast-conf { display: none; }
   .spark { transform: none; opacity: 1; }
   .conf, .ring { display: none; }
   button.cell:hover, button.cell:active, button.cell.shiny:hover { transform: none; }
