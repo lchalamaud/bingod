@@ -30,4 +30,4 @@ open: ## Ouvre le bingo dans le navigateur
 
 serve: ## Lance sans docker (python http.server)
 	@echo "→ $(URL)  (Ctrl+C pour arrêter)"
-	python3 -m http.server $(PORT) --directory site
+	python3 -m http.server $(PORT) --directory public

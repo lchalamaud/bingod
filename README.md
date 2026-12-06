@@ -1,6 +1,6 @@
 # Bingo des citations
 
-Petit site statique (nginx) : une grille de bingo tirée au hasard depuis `site/data/citations.csv`.
+Petit site statique (nginx) : une grille de bingo tirée au hasard depuis `public/data/citations.csv`.
 
 ## Lancer
 
@@ -15,9 +15,9 @@ Port différent : `make up PORT=8080`.
 ## Structure
 
 ```
-docker-compose.yml   nginx:alpine, sert ./site en lecture seule
+docker-compose.yml   nginx:alpine, sert ./public en lecture seule
 Makefile
-site/
+public/
   index.html
   css/style.css
   js/bingo.js
