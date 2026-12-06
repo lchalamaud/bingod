@@ -1,0 +1,9 @@
+services:
+  bingo:
+    image: nginx:alpine
+    container_name: bingo
+    ports:
+      - "${PORT:-9000}:80"
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    restart: unless-stopped
