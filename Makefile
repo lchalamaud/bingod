@@ -12,11 +12,10 @@ CONTAINER_BINGO = bingo
 # Executables (local)
 DOCKER      = docker
 DOCKER_COMP = $(shell $(DOCKER) compose version >/dev/null 2>&1 && echo "$(DOCKER) compose" || echo "docker-compose")
-PYTHON      = python3
 
 # Misc
 .DEFAULT_GOAL := help
-.PHONY: help up down restart logs ps sh open serve
+.PHONY: help up down restart logs ps sh open
 
 ## —— 🎱 Bingo des citations ———————————————————————————————————————————————————
 help: ## Outputs this help screen
@@ -40,11 +39,6 @@ ps: ## Show the container status
 
 sh: ## Connect to the nginx container shell
 	@$(DOCKER) exec -it $(CONTAINER_BINGO) sh
-
-## —— 🐍 Without Docker ————————————————————————————————————————————————————————
-serve: ## Serve public/ with python http.server (Ctrl+C to stop)
-	@echo "→ $(URL)  (Ctrl+C to stop)"
-	@$(PYTHON) -m http.server $(PORT) --directory public
 
 ## —— 🌐 Browser ———————————————————————————————————————————————————————————————
 open: ## Open the bingo in the browser
